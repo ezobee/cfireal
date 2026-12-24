@@ -1303,21 +1303,22 @@ export function AdminPage() {
               </div>
 
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[600px] text-left text-xs">
+                <table className="w-full min-w-[740px] text-left text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 uppercase text-slate-500">
                       <th className="py-2.5 pr-4">Code</th>
                       <th className="py-2.5 pr-4">Buyer</th>
                       <th className="py-2.5 pr-4">Phone</th>
                       <th className="py-2.5 pr-4">Total</th>
-                      <th className="py-2.5 pr-4">Status</th>
+                      <th className="py-2.5 pr-4">Receipt</th>
+                      <th className="py-2.5 pr-4">Status / Verify</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {filteredOrders.length === 0 ? (
                       <tr>
-                        <td colSpan={5} className="py-8 text-center text-slate-500">
-                          No orders loaded yet. Connect your Turso database with ADMIN_API_TOKEN.
+                        <td colSpan={6} className="py-8 text-center text-slate-500">
+                          No orders loaded yet.
                         </td>
                       </tr>
                     ) : (
@@ -1326,22 +1327,59 @@ export function AdminPage() {
                           <td className="py-3 pr-4 font-extrabold text-cfi-navy">
                             {order.order_code}
                           </td>
-                          <td className="py-3 pr-4">{order.buyer_name}</td>
+                          <td className="py-3 pr-4">
+                            <div className="font-semibold text-slate-900">{order.buyer_name}</div>
+                            {order.payment_reference &&
+                              order.payment_reference !== 'BANK_TRANSFER' && (
+                                <div className="text-[10px] text-slate-500">
+                                  Ref: {order.payment_reference}
+                                </div>
+                              )}
+                          </td>
                           <td className="py-3 pr-4">{order.buyer_phone}</td>
                           <td className="py-3 pr-4 font-semibold">{formatNgn(order.total_ngn)}</td>
                           <td className="py-3 pr-4">
-                            <select
-                              value={order.status}
-                              onChange={(e) =>
-                                handleOrderStatusChange(order.order_code, e.target.value)
-                              }
-                              className="min-h-10 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-bold"
-                            >
-                              <option value="PENDING">PENDING</option>
-                              <option value="PAID">PAID</option>
-                              <option value="READY">READY</option>
-                              <option value="PICKED UP">PICKED UP</option>
-                            </select>
+                            {order.payment_receipt_url ? (
+                              <a
+                                href={order.payment_receipt_url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="font-bold text-cfi-blue underline"
+                              >
+                                View Receipt
+                              </a>
+                            ) : (
+                              <span className="text-slate-500">
+                                {order.payment_receipt_name || '—'}
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-3 pr-4">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <select
+                                value={order.status}
+                                onChange={(e) =>
+                                  handleOrderStatusChange(order.order_code, e.target.value)
+                                }
+                                className="min-h-10 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-bold"
+                              >
+                                <option value="PENDING">PENDING</option>
+                                <option value="PAID">PAID</option>
+                                <option value="READY">READY</option>
+                                <option value="PICKED UP">PICKED UP</option>
+                              </select>
+                              {order.status === 'PENDING' && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleOrderStatusChange(order.order_code, 'PAID')
+                                  }
+                                  className="inline-link min-h-9 rounded-full bg-emerald-600 px-3 text-[11px] font-bold text-white hover:bg-emerald-700"
+                                >
+                                  Approve PAID
+                                </button>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       ))

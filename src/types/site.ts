@@ -112,7 +112,10 @@ export interface PreorderOrderSummary {
   buyer_phone: string;
   buyer_email?: string;
   total_ngn: number;
-  payment_method: 'PAYSTACK' | 'WHATSAPP';
+  payment_method: 'BANK_TRANSFER' | 'WHATSAPP';
+  payment_reference?: string;
+  payment_receipt_url?: string;
+  payment_receipt_name?: string;
   status: 'PENDING' | 'PAID' | 'READY' | 'PICKED UP';
   created_at: string;
 }

@@ -1,10 +1,26 @@
 import { useState } from 'react';
-import { CheckCircle2, Clock, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
+import {
+  Check,
+  CheckCircle2,
+  Clock,
+  Copy,
+  Minus,
+  Plus,
+  ShoppingBag,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
 import { useSite } from '../context/SiteContext';
 import { submitPreorder, type PreorderResponse } from '../lib/api';
 import { formatNgn, formatWatDate } from '../lib/format';
+import { compressImageToWebp } from '../lib/image';
 import type { MerchItem } from '../types/site';
 import jamsummitLogo from '../assets/jamsummit.png';
+
+const BANK_NAME = 'Guaranty Trust Bank (GTB)';
+const ACCOUNT_NAME = 'CFI/Jam Summit';
+const ACCOUNT_NUMBER = '0031945047';
 
 export function MerchPage() {
   const { data, cart, addToCart, updateCartQty, removeFromCart, clearCart, cartCount, cartTotalNgn } =
@@ -23,10 +39,51 @@ export function MerchPage() {
   const [buyerName, setBuyerName] = useState('');
   const [buyerPhone, setBuyerPhone] = useState('');
   const [buyerEmail, setBuyerEmail] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState<'PAYSTACK' | 'WHATSAPP'>('PAYSTACK');
+  const [paymentReference, setPaymentReference] = useState('');
+  const [receiptUrl, setReceiptUrl] = useState('');
+  const [receiptName, setReceiptName] = useState('');
+  const [receiptNote, setReceiptNote] = useState('');
+  const [copiedAcct, setCopiedAcct] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [confirmation, setConfirmation] = useState<PreorderResponse | null>(null);
+
+  const handleCopyAccount = async () => {
+    try {
+      await navigator.clipboard.writeText(ACCOUNT_NUMBER);
+      setCopiedAcct(true);
+      window.setTimeout(() => setCopiedAcct(false), 2000);
+    } catch {
+      setCopiedAcct(false);
+    }
+  };
+
+  const handleReceiptUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError('');
+    setReceiptName(file.name);
+
+    if (file.type.startsWith('image/')) {
+      setReceiptNote('Compressing receipt to WebP...');
+      try {
+        const compressed = await compressImageToWebp(file, 960, 0.72);
+        setReceiptUrl(compressed.dataUrl);
+        setReceiptNote(`Attached: ${file.name} (${compressed.sizeKb} KB WebP)`);
+      } catch (err) {
+        setReceiptUrl('');
+        setReceiptNote(err instanceof Error ? err.message : 'Could not process image.');
+      }
+    } else if (file.type === 'application/pdf') {
+      setReceiptUrl('');
+      setReceiptNote(`PDF selected: ${file.name}. Keep a copy ready if requested for verification.`);
+    } else {
+      setReceiptName('');
+      setReceiptUrl('');
+      setReceiptNote('Please upload an image (JPG, PNG, WebP) or PDF receipt.');
+    }
+    e.target.value = '';
+  };
 
   const getOption = (item: MerchItem) => selectedOptions[item.id] ?? { size: '', color: '' };
 
@@ -55,6 +112,12 @@ export function MerchPage() {
     e.preventDefault();
     if (isSubmitting || cart.length === 0 || isCutoffPassed) return;
     setError('');
+
+    if (!receiptUrl && !receiptName) {
+      setError('Please upload your bank transfer receipt before submitting.');
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
@@ -62,7 +125,9 @@ export function MerchPage() {
         buyerName,
         buyerPhone,
         buyerEmail,
-        paymentMethod,
+        paymentReference,
+        paymentReceiptUrl: receiptUrl,
+        paymentReceiptName: receiptName,
         items: cart.map((entry) => ({
           merchItemId: entry.merchItemId,
           size: entry.size,
@@ -71,6 +136,10 @@ export function MerchPage() {
         })),
       });
       setConfirmation(response);
+      setPaymentReference('');
+      setReceiptUrl('');
+      setReceiptName('');
+      setReceiptNote('');
       clearCart();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to submit preorder.');
@@ -366,29 +435,72 @@ export function MerchPage() {
                       onChange={(e) => setBuyerEmail(e.target.value)}
                       className="min-h-11 w-full rounded-xl border border-slate-200 bg-cfi-mist px-3.5 text-sm focus:border-cfi-blue focus:outline-none"
                     />
-                    <div className="grid grid-cols-2 gap-2 pt-1 text-xs font-bold">
-                      <button
-                        type="button"
-                        onClick={() => setPaymentMethod('PAYSTACK')}
-                        className={`rounded-xl border px-2 ${
-                          paymentMethod === 'PAYSTACK'
-                            ? 'border-cfi-blue bg-blue-50 text-cfi-blue'
-                            : 'border-slate-200 text-slate-600'
-                        }`}
-                      >
-                        Paystack Inline
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPaymentMethod('WHATSAPP')}
-                        className={`rounded-xl border px-2 ${
-                          paymentMethod === 'WHATSAPP'
-                            ? 'border-cfi-blue bg-blue-50 text-cfi-blue'
-                            : 'border-slate-200 text-slate-600'
-                        }`}
-                      >
-                        WhatsApp Transfer
-                      </button>
+                    <input
+                      type="text"
+                      placeholder="Transfer sender name / ref (optional)"
+                      value={paymentReference}
+                      onChange={(e) => setPaymentReference(e.target.value)}
+                      className="min-h-11 w-full rounded-xl border border-slate-200 bg-cfi-mist px-3.5 text-sm focus:border-cfi-blue focus:outline-none"
+                    />
+
+                    {/* Bank Transfer Payment Details */}
+                    <div className="rounded-2xl bg-cfi-navy p-4 text-white">
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-blue-200">
+                        Bank Transfer Payment
+                      </p>
+                      <p className="mt-1 text-sm font-extrabold">{BANK_NAME}</p>
+                      <p className="text-xs text-blue-100">{ACCOUNT_NAME}</p>
+                      <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl bg-white/10 px-3 py-2">
+                        <span className="text-lg font-extrabold tracking-wider">
+                          {ACCOUNT_NUMBER}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleCopyAccount}
+                          className="inline-link inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full bg-white px-3 text-[11px] font-bold text-cfi-navy hover:bg-blue-50"
+                        >
+                          {copiedAcct ? (
+                            <Check className="h-3 w-3" />
+                          ) : (
+                            <Copy className="h-3 w-3" />
+                          )}
+                          {copiedAcct ? 'Copied' : 'Copy'}
+                        </button>
+                      </div>
+                      <p className="mt-2 text-[11px] text-blue-100">
+                        Transfer <strong>{formatNgn(cartTotalNgn)}</strong>, then upload your
+                        receipt below. Your order stays <strong>PENDING</strong> until verified by
+                        admin.
+                      </p>
+                    </div>
+
+                    {/* Receipt Upload */}
+                    <div className="rounded-2xl border border-dashed border-cfi-blue/40 bg-cfi-mist p-3.5">
+                      <div className="flex items-center justify-between gap-3">
+                        <p className="text-xs font-bold text-cfi-navy">Payment Receipt *</p>
+                        <label className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full bg-white px-3.5 text-[11px] font-bold text-cfi-blue shadow-sm ring-1 ring-slate-200 hover:bg-cfi-ice">
+                          <Upload className="h-3.5 w-3.5" />
+                          {receiptName ? 'Replace' : 'Upload Receipt'}
+                          <input
+                            type="file"
+                            accept="image/*,application/pdf"
+                            onChange={handleReceiptUpload}
+                            className="sr-only"
+                          />
+                        </label>
+                      </div>
+                      {receiptNote && (
+                        <p className="mt-2 text-[11px] font-semibold text-cfi-blue">
+                          {receiptNote}
+                        </p>
+                      )}
+                      {receiptUrl && (
+                        <img
+                          src={receiptUrl}
+                          alt="Payment receipt preview"
+                          className="mt-2.5 max-h-32 rounded-xl border border-slate-200 object-contain"
+                        />
+                      )}
                     </div>
                     {error && <p className="text-xs font-semibold text-red-600">{error}</p>}
                   </form>
@@ -414,7 +526,7 @@ export function MerchPage() {
                     ? 'Preorders Closed'
                     : isSubmitting
                       ? 'Submitting...'
-                      : 'Place Preorder'}
+                      : 'Submit Order & Receipt'}
                 </button>
               </div>
             )}

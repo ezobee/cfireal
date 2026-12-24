@@ -103,7 +103,7 @@ export function AboutPage() {
   return (
     <div className="bg-white">
       {/* Header & Banner */}
-      <section className="mx-auto max-w-7xl px-4 pb-12 pt-14 text-center sm:px-6 sm:pt-20 lg:px-8">
+      <section className="mx-auto max-w-7xl px-5 pb-16 pt-16 text-center sm:px-8 sm:pt-24 lg:px-10">
         <span className="inline-flex items-center gap-2 rounded-full bg-cfi-ice px-4 py-1.5 text-[11px] font-bold uppercase tracking-widest text-cfi-blue">
           About Christian Fellowship International
         </span>
@@ -141,78 +141,81 @@ export function AboutPage() {
       </section>
 
       {/* Our History + Vision & Mission */}
-      <section className="mx-auto grid max-w-7xl gap-8 px-4 py-12 sm:px-6 md:grid-cols-12 md:items-start lg:px-8">
+      <section className="mx-auto grid max-w-7xl gap-10 px-5 py-16 sm:px-8 md:grid-cols-12 md:items-start lg:gap-14 lg:px-10 lg:py-20">
         <div className="md:col-span-6">
-          <p className="text-xs font-bold uppercase tracking-widest text-cfi-blue">Our History</p>
-          <h2 className="mt-2 text-2xl font-extrabold leading-tight tracking-tight text-cfi-navy sm:text-3xl">
+          <p className="inline-flex items-center gap-2.5 text-[11px] font-bold uppercase tracking-[0.18em] text-cfi-blue">
+            <span className="h-px w-5 bg-cfi-blue/50" aria-hidden="true" />
+            Our History
+          </p>
+          <h2 className="mt-3 text-2xl font-extrabold leading-[1.15] tracking-[-0.025em] text-cfi-navy sm:text-[2.1rem]">
             Using God&apos;s Love to Groom the Future Today.
           </h2>
-          <p className="mt-4 text-sm leading-relaxed text-slate-600 sm:text-base">
+          <p className="mt-5 text-[15px] leading-[1.75] text-slate-600 sm:text-base">
             {copy.about_history}
           </p>
-          <p className="mt-4 rounded-xl border border-cfi-border bg-cfi-mist px-4 py-3 text-xs font-medium leading-relaxed text-slate-600">
-            Rooted in Church of God Mission International — vision birthed by Archbishop B.A.
-            Idahosa at Faith Arena after a Sunday service, welcoming believers across Christian
+          <p className="mt-6 border-l-2 border-cfi-blue pl-4 text-[13px] font-medium leading-[1.65] text-slate-600">
+            Rooted in Church of God Mission International. Vision birthed by Archbishop B.A. Idahosa
+            at Faith Arena after a Sunday service, welcoming believers across Christian
             denominations.
           </p>
         </div>
 
-        <div className="space-y-4 md:col-span-6">
-          <div className="rounded-2xl bg-cfi-navy p-7 text-white shadow-md">
-            <p className="text-[11px] font-bold uppercase tracking-widest text-blue-300">
+        <div className="space-y-5 md:col-span-6">
+          <div className="rounded-[1.75rem] bg-cfi-navy p-8 text-white shadow-md sm:p-9">
+            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-blue-300">
               Vision (The End Picture)
             </p>
-            <p className="mt-2.5 text-sm leading-relaxed text-blue-50 sm:text-base">
+            <p className="mt-3 text-[15px] leading-[1.7] text-blue-50 sm:text-base">
               {copy.about_vision}
             </p>
           </div>
-          <div className="rounded-2xl border border-cfi-border bg-cfi-mist p-7 text-cfi-navy">
-            <p className="text-[11px] font-bold uppercase tracking-widest text-cfi-blue">
+          <div className="rounded-[1.75rem] border border-slate-200/80 bg-cfi-mist p-8 text-cfi-navy sm:p-9">
+            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-cfi-blue">
               Our Mission (Purpose of Our Vision)
             </p>
-            <p className="mt-2.5 text-sm leading-relaxed text-slate-700 sm:text-base">
+            <p className="mt-3 text-[15px] leading-[1.7] text-slate-700 sm:text-base">
               {copy.about_mission}
             </p>
           </div>
         </div>
       </section>
 
-      {/* The Spirit of CFites: CFi Real */}
-      <section className="bg-cfi-mist py-16 sm:py-20">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <p className="text-xs font-bold uppercase tracking-widest text-cfi-blue">
+      {/* The Spirit of CFites: CFi Real — clean top-border editorial columns */}
+      <section className="bg-cfi-mist py-20 sm:py-24">
+        <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
+          <p className="inline-flex items-center gap-2.5 text-[11px] font-bold uppercase tracking-[0.18em] text-cfi-blue">
+            <span className="h-px w-5 bg-cfi-blue/50" aria-hidden="true" />
             Values &amp; Attitude
           </p>
-          <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-cfi-navy sm:text-3xl">
+          <h2 className="mt-2.5 text-2xl font-extrabold tracking-[-0.025em] text-cfi-navy sm:text-[2.15rem]">
             The Spirit of CFites:{' '}
             <span className="font-serif-italic font-semibold text-cfi-blue">C F i Real</span>
           </h2>
-          <p className="mt-2 max-w-2xl text-sm text-slate-600">
+          <p className="mt-2.5 max-w-2xl text-[15px] text-slate-600">
             Lived out on the foundation of Spiritual Fervency.
           </p>
 
-          <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="mt-12 grid gap-8 sm:grid-cols-2 lg:grid-cols-5 lg:gap-7">
             {SPIRIT_VALUES.map((item) => (
-              <div
-                key={item.title}
-                className="rounded-2xl border border-cfi-border bg-white p-6 shadow-sm"
-              >
-                <span className="inline-flex h-9 min-w-9 items-center justify-center rounded-xl bg-cfi-ice px-2.5 text-xs font-extrabold text-cfi-blue">
+              <div key={item.title} className="border-t-2 border-cfi-navy/15 pt-5">
+                <span className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-cfi-blue">
                   {item.badge}
                 </span>
-                <h3 className="mt-4 text-base font-extrabold text-cfi-navy">{item.title}</h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-600">{item.text}</p>
+                <h3 className="mt-2.5 text-base font-extrabold text-cfi-navy">{item.title}</h3>
+                <p className="mt-2 text-[13px] leading-[1.65] text-slate-600">{item.text}</p>
               </div>
             ))}
           </div>
 
-          <div className="mt-10">
-            <p className="text-xs font-bold uppercase tracking-widest text-cfi-blue">Main Attack</p>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-14 border-t border-slate-200 pt-10">
+            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-cfi-blue">
+              Main Attack
+            </p>
+            <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {MAIN_ATTACK.map((pillar) => (
                 <div
                   key={pillar}
-                  className="flex items-center gap-2.5 rounded-xl border border-cfi-border bg-white px-4 py-3.5 text-sm font-bold text-cfi-navy shadow-sm"
+                  className="flex items-center gap-3 text-[15px] font-bold text-cfi-navy"
                 >
                   <CheckCircle2 className="h-4 w-4 shrink-0 text-cfi-blue" />
                   <span>{pillar}</span>
@@ -223,43 +226,46 @@ export function AboutPage() {
         </div>
       </section>
 
-      {/* Objectives & Goals */}
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
-        <div className="grid gap-8 lg:grid-cols-12">
+      {/* Objectives & Goals — clean ruled editorial list (no stacked card soup) */}
+      <section className="mx-auto max-w-7xl px-5 py-20 sm:px-8 sm:py-24 lg:px-10">
+        <div className="grid gap-12 lg:grid-cols-12 lg:gap-16">
           <div className="lg:col-span-7">
-            <p className="text-xs font-bold uppercase tracking-widest text-cfi-blue">
+            <p className="inline-flex items-center gap-2.5 text-[11px] font-bold uppercase tracking-[0.18em] text-cfi-blue">
+              <span className="h-px w-5 bg-cfi-blue/50" aria-hidden="true" />
               Specific Actions Required
             </p>
-            <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-cfi-navy sm:text-3xl">
+            <h2 className="mt-2.5 text-2xl font-extrabold tracking-[-0.025em] text-cfi-navy sm:text-[2.15rem]">
               Our Objectives
             </h2>
-            <ul className="mt-6 space-y-3">
+            <ul className="mt-8 divide-y divide-slate-200 border-y border-slate-200">
               {OBJECTIVES.map((obj, idx) => (
                 <li
                   key={idx}
-                  className="flex gap-3.5 rounded-2xl border border-cfi-border bg-white p-4 shadow-sm"
+                  className="flex flex-col gap-2 py-5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6"
                 >
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-cfi-ice text-xs font-extrabold text-cfi-blue">
-                    {idx + 1}
-                  </span>
-                  <div>
-                    <p className="text-sm leading-relaxed text-slate-700">{obj.text}</p>
-                    <p className="mt-1 text-[11px] font-bold text-cfi-blue">{obj.ref}</p>
+                  <div className="flex gap-4">
+                    <span className="shrink-0 text-xs font-extrabold tracking-widest text-cfi-blue tabular-nums">
+                      {String(idx + 1).padStart(2, '0')}
+                    </span>
+                    <p className="text-[14.5px] leading-[1.65] text-slate-700">{obj.text}</p>
                   </div>
+                  <p className="shrink-0 pl-8 text-[11px] font-bold text-slate-500 sm:pl-0 sm:text-right">
+                    {obj.ref}
+                  </p>
                 </li>
               ))}
             </ul>
           </div>
 
-          <div className="space-y-6 lg:col-span-5">
-            <div className="rounded-3xl bg-cfi-navy p-7 text-white shadow-lg">
-              <p className="text-xs font-bold uppercase tracking-widest text-blue-300">
+          <div className="space-y-8 lg:col-span-5">
+            <div className="rounded-[1.75rem] bg-cfi-navy p-8 text-white shadow-lg sm:p-9">
+              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-blue-300">
                 Summary of Objectives
               </p>
-              <h2 className="mt-1 text-2xl font-extrabold">Our Goals</h2>
-              <ul className="mt-5 space-y-4">
+              <h2 className="mt-2 text-2xl font-extrabold">Our Goals</h2>
+              <ul className="mt-6 space-y-4">
                 {GOALS.map((goal) => (
-                  <li key={goal} className="flex items-start gap-2.5 text-sm text-blue-50">
+                  <li key={goal} className="flex items-start gap-3 text-[14.5px] leading-relaxed text-blue-50">
                     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-blue-300" />
                     <span>{goal}</span>
                   </li>
@@ -267,17 +273,17 @@ export function AboutPage() {
               </ul>
             </div>
 
-            <div className="rounded-3xl border border-cfi-border bg-cfi-mist p-6">
-              <p className="text-xs font-bold uppercase tracking-widest text-cfi-blue">
+            <div className="rounded-[1.75rem] border border-slate-200/80 bg-cfi-mist p-7 sm:p-8">
+              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-cfi-blue">
                 Ministry DNA
               </p>
-              <dl className="mt-4 space-y-3">
+              <dl className="mt-5 divide-y divide-slate-200/80">
                 {IDENTITY_ITEMS.map((entry) => (
-                  <div key={entry.label} className="border-b border-slate-200/80 pb-2.5 last:border-0 last:pb-0">
-                    <dt className="text-[11px] font-extrabold uppercase tracking-wider text-cfi-navy">
+                  <div key={entry.label} className="py-3 first:pt-0 last:pb-0">
+                    <dt className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-cfi-navy">
                       {entry.label}
                     </dt>
-                    <dd className="mt-0.5 text-xs leading-relaxed text-slate-600">{entry.value}</dd>
+                    <dd className="mt-1 text-[13px] leading-[1.6] text-slate-600">{entry.value}</dd>
                   </div>
                 ))}
               </dl>

@@ -1,5 +1,5 @@
 import type { Handler } from '@netlify/functions';
-import { getDb, isDatabaseConfigured } from './lib/db';
+import { ensureSchemaUpToDate, getDb, isDatabaseConfigured } from './lib/db';
 import { handleOptions, isAdminAuthorized, json, parseJsonBody } from './lib/http';
 import { cleanText } from './lib/validation';
 
@@ -26,6 +26,7 @@ export const handler: Handler = async (event) => {
 
   try {
     const db = getDb();
+    await ensureSchemaUpToDate(db);
 
     if (event.httpMethod === 'GET' && (subPath === '' || subPath === '/overview')) {
       const [settingsRes, copyRes, merchRes, execRes, albumsRes, regRes, orderRes, batchRes] =
@@ -42,7 +43,10 @@ export const handler: Handler = async (event) => {
              FROM registrations ORDER BY id DESC`,
           ),
           db.execute(
-            'SELECT id, order_code, buyer_name, buyer_phone, buyer_email, total_ngn, payment_method, status, created_at FROM preorder_orders ORDER BY id DESC LIMIT 250',
+            `SELECT id, order_code, buyer_name, buyer_phone, buyer_email, total_ngn,
+                    payment_method, payment_reference, payment_receipt_url, payment_receipt_name,
+                    status, created_at
+             FROM preorder_orders ORDER BY id DESC LIMIT 250`,
           ),
           // Only PAID, READY, and PICKED UP orders count in the printer batch summary
           db.execute(`
@@ -446,6 +450,10 @@ export const handler: Handler = async (event) => {
     return json(404, { error: `Unknown admin route: ${event.httpMethod} ${subPath || '/'}` });
   } catch (error) {
     console.error('admin error:', error);
-    return json(500, { error: 'Admin request failed.' });
+    const detail =
+      error instanceof Error ? error.message.replace(/\s+/g, ' ').slice(0, 140) : '';
+    return json(500, {
+      error: detail ? `Admin request failed: ${detail}` : 'Admin request failed.',
+    });
   }
 };

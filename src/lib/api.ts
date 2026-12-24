@@ -60,8 +60,9 @@ export interface PreorderRequest {
   buyerName: string;
   buyerPhone: string;
   buyerEmail: string;
-  paymentMethod: 'PAYSTACK' | 'WHATSAPP';
   paymentReference?: string;
+  paymentReceiptUrl?: string;
+  paymentReceiptName?: string;
   items: Array<{
     merchItemId: number;
     size: string;

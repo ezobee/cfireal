@@ -248,21 +248,22 @@ export function JamSummitPage() {
       </section>
 
       {/* The summit of our lives */}
-      <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
-        <p className="text-xs font-bold uppercase tracking-widest text-cfi-blue">
+      <section className="mx-auto max-w-6xl px-5 py-20 sm:px-8 sm:py-24">
+        <p className="inline-flex items-center gap-2.5 text-[11px] font-bold uppercase tracking-[0.18em] text-cfi-blue">
+          <span className="h-px w-5 bg-cfi-blue/50" aria-hidden="true" />
           Summit Experience
         </p>
-        <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-cfi-navy sm:text-3xl">
+        <h2 className="mt-2.5 text-2xl font-extrabold tracking-[-0.025em] text-cfi-navy sm:text-[2.15rem]">
           {copy.home_highlights_title || 'The summit of our lives'}
         </h2>
 
-        <div className="mt-8 grid gap-5 md:grid-cols-3">
+        <div className="mt-10 grid gap-6 md:grid-cols-3 lg:gap-7">
           {experiences.map((item) => {
             const Icon = item.icon;
             return (
               <div
                 key={item.title}
-                className="rounded-2xl border border-cfi-border bg-white p-6 shadow-sm"
+                className="rounded-[1.5rem] border border-slate-200/80 bg-white p-7 sm:p-8"
               >
                 <div
                   className={`flex h-11 w-11 items-center justify-center rounded-xl ${item.featured ? 'bg-cfi-royal text-white' : 'bg-cfi-ice text-cfi-blue'
@@ -270,15 +271,15 @@ export function JamSummitPage() {
                 >
                   <Icon className="h-5 w-5" />
                 </div>
-                <h3 className="mt-5 text-base font-extrabold text-cfi-navy">{item.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-slate-600">{item.text}</p>
+                <h3 className="mt-6 text-[17px] font-extrabold text-cfi-navy">{item.title}</h3>
+                <p className="mt-2.5 text-sm leading-[1.65] text-slate-600">{item.text}</p>
               </div>
             );
           })}
         </div>
 
         {/* Merch Preorder CTA Block using the exact same card, badge & button pattern */}
-        <div className="mt-6 rounded-2xl border border-cfi-border bg-white p-6 shadow-sm sm:p-8">
+        <div className="mt-8 rounded-[1.75rem] border border-slate-200/80 bg-white p-7 sm:p-9">
           <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
             <div className="flex items-start gap-4">
               <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-cfi-navy p-1.5">
@@ -315,39 +316,44 @@ export function JamSummitPage() {
         </div>
       </section>
 
-      {/* Summit Schedule row cards */}
-      <section id="summit-schedule" className="bg-cfi-mist py-16 sm:py-20">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+      {/* Summit Schedule — clean ruled editorial timetable */}
+      <section id="summit-schedule" className="bg-cfi-mist py-20 sm:py-24">
+        <div className="mx-auto max-w-6xl px-5 sm:px-8">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <p className="text-xs font-bold uppercase tracking-widest text-cfi-blue">
+              <p className="inline-flex items-center gap-2.5 text-[11px] font-bold uppercase tracking-[0.18em] text-cfi-blue">
+                <span className="h-px w-5 bg-cfi-blue/50" aria-hidden="true" />
                 Program Outline
               </p>
-              <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-cfi-navy sm:text-3xl">
+              <h2 className="mt-2.5 text-2xl font-extrabold tracking-[-0.025em] text-cfi-navy sm:text-[2.15rem]">
                 Summit Schedule
               </h2>
             </div>
-            <span className="rounded-full bg-cfi-ice px-3.5 py-1 text-[11px] font-bold text-cfi-blue">
+            <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">
               All times in WAT (UTC+1)
             </span>
           </div>
 
-          <div className="mt-8 space-y-4">
+          <div className="mt-10 divide-y divide-slate-200 border-y border-slate-200">
             {schedule.map((row) => (
               <div
                 key={row.day}
-                className="flex flex-col gap-3 rounded-2xl border border-cfi-border bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-6"
+                className="flex flex-col gap-3 py-7 sm:flex-row sm:items-baseline sm:justify-between sm:gap-8 sm:py-8"
               >
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-6">
-                  <span className="w-fit shrink-0 rounded-full bg-cfi-ice px-3 py-1 text-xs font-extrabold tracking-wider text-cfi-blue">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-baseline sm:gap-8">
+                  <span className="w-24 shrink-0 text-[11px] font-extrabold uppercase tracking-[0.16em] text-cfi-blue tabular-nums">
                     {row.day}
                   </span>
                   <div>
-                    <h3 className="text-base font-extrabold text-cfi-navy">{row.title}</h3>
-                    <p className="mt-0.5 text-sm text-slate-600">{row.desc}</p>
+                    <h3 className="text-[17px] font-extrabold tracking-tight text-cfi-navy">
+                      {row.title}
+                    </h3>
+                    <p className="mt-1.5 max-w-xl text-sm leading-[1.65] text-slate-600">
+                      {row.desc}
+                    </p>
                   </div>
                 </div>
-                <span className="shrink-0 text-xs font-bold text-slate-500 sm:text-right">
+                <span className="shrink-0 text-xs font-bold text-slate-500 tabular-nums sm:text-right">
                   {row.time}
                 </span>
               </div>

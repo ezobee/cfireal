@@ -1,5 +1,5 @@
 import type { Handler } from '@netlify/functions';
-import { getDb, isDatabaseConfigured } from './lib/db';
+import { ensureSchemaUpToDate, getDb, isDatabaseConfigured } from './lib/db';
 import { handleOptions, json, parseJsonBody } from './lib/http';
 import {
   cleanText,
@@ -20,9 +20,24 @@ interface PreorderPayload {
   buyerName?: string;
   buyerPhone?: string;
   buyerEmail?: string;
-  paymentMethod?: 'PAYSTACK' | 'WHATSAPP';
   paymentReference?: string;
+  paymentReceiptUrl?: string;
+  paymentReceiptName?: string;
   items?: PreorderItemInput[];
+}
+
+function sanitizeReceiptUrl(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  const trimmed = value.trim();
+  if (!trimmed) return '';
+  if (
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('http://') ||
+    /^data:image\/(webp|jpeg|jpg|png);base64,[A-Za-z0-9+/=]+$/.test(trimmed)
+  ) {
+    return trimmed.length <= 420_000 ? trimmed : '';
+  }
+  return '';
 }
 
 export const handler: Handler = async (event) => {
@@ -35,8 +50,9 @@ export const handler: Handler = async (event) => {
   const buyerName = cleanText(body.buyerName, 120);
   const buyerPhone = cleanText(body.buyerPhone, 30);
   const buyerEmail = cleanText(body.buyerEmail, 160);
-  const paymentMethod = body.paymentMethod === 'WHATSAPP' ? 'WHATSAPP' : 'PAYSTACK';
   const paymentReference = cleanText(body.paymentReference, 120);
+  const paymentReceiptName = cleanText(body.paymentReceiptName, 180);
+  const paymentReceiptUrl = sanitizeReceiptUrl(body.paymentReceiptUrl);
   const items = Array.isArray(body.items) ? body.items : [];
 
   if (!buyerName || !buyerPhone || !buyerEmail) {
@@ -48,6 +64,11 @@ export const handler: Handler = async (event) => {
   if (items.length === 0) {
     return json(400, { error: 'Your cart is empty.' });
   }
+  if (!paymentReceiptUrl && !paymentReceiptName) {
+    return json(400, {
+      error: 'Please upload your bank transfer receipt so the admin can verify your payment.',
+    });
+  }
 
   if (!isDatabaseConfigured()) {
     return json(503, { error: 'Database not configured.' });
@@ -55,6 +76,7 @@ export const handler: Handler = async (event) => {
 
   try {
     const db = getDb();
+    await ensureSchemaUpToDate(db);
 
     // Enforce global switch and WAT cutoff date server-side
     const settingsRes = await db.execute(
@@ -99,7 +121,9 @@ export const handler: Handler = async (event) => {
       const dbItem = merchMap.get(itemId);
 
       if (!dbItem || qty <= 0 || !size || !color) {
-        return json(400, { error: 'Every cart item must include a valid product, size, color, and quantity.' });
+        return json(400, {
+          error: 'Every cart item must include a valid product, size, color, and quantity.',
+        });
       }
 
       totalNgn += dbItem.price * qty;
@@ -113,27 +137,57 @@ export const handler: Handler = async (event) => {
       });
     }
 
-    // Pay-to-confirm: only mark PAID once verified via Paystack secret key.
-    // Starter leaves status as PENDING until Paystack verification endpoint is wired.
+    // Orders remain PENDING until an admin verifies the uploaded bank transfer receipt
+    // and marks the order PAID (only PAID, READY, and PICKED UP count in batch totals).
     const initialStatus = 'PENDING';
     const tempCode = `TMP-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+    const insertSql = `INSERT INTO preorder_orders
+      (order_code, buyer_name, buyer_phone, buyer_phone_normalized, buyer_email, total_ngn,
+       payment_method, payment_reference, payment_receipt_url, payment_receipt_name, status)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
 
-    const orderInsert = await db.execute({
-      sql: `INSERT INTO preorder_orders
-            (order_code, buyer_name, buyer_phone, buyer_phone_normalized, buyer_email, total_ngn, payment_method, payment_reference, status)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      args: [
-        tempCode,
-        buyerName,
-        buyerPhone,
-        normalizePhone(buyerPhone),
-        buyerEmail,
-        totalNgn,
-        paymentMethod,
-        paymentReference || null,
-        initialStatus,
-      ],
-    });
+    let orderInsert;
+    try {
+      orderInsert = await db.execute({
+        sql: insertSql,
+        args: [
+          tempCode,
+          buyerName,
+          buyerPhone,
+          normalizePhone(buyerPhone),
+          buyerEmail,
+          totalNgn,
+          'BANK_TRANSFER',
+          paymentReference || 'BANK_TRANSFER',
+          paymentReceiptUrl,
+          paymentReceiptName,
+          initialStatus,
+        ],
+      });
+    } catch (insertError) {
+      const msg = insertError instanceof Error ? insertError.message.toLowerCase() : '';
+      // Fallback for older Turso tables created with CHECK (payment_method IN ('PAYSTACK', 'WHATSAPP'))
+      if (msg.includes('constraint') && msg.includes('payment_method')) {
+        orderInsert = await db.execute({
+          sql: insertSql,
+          args: [
+            tempCode,
+            buyerName,
+            buyerPhone,
+            normalizePhone(buyerPhone),
+            buyerEmail,
+            totalNgn,
+            'WHATSAPP',
+            paymentReference || 'BANK_TRANSFER',
+            paymentReceiptUrl,
+            paymentReceiptName,
+            initialStatus,
+          ],
+        });
+      } else {
+        throw insertError;
+      }
+    }
 
     const orderId = Number(orderInsert.lastInsertRowid);
     const orderCode = formatOrderCode(orderId);
@@ -168,7 +222,7 @@ export const handler: Handler = async (event) => {
       pickupWindow: settings ? String(settings.pickup_window) : '',
       merchContactWhatsapp: settings ? String(settings.merch_contact_whatsapp) : '',
       sizeChangeNote:
-        'To request a size change, message the merch lead before the preorder cutoff date.',
+        'Your transfer receipt is pending admin verification. Once approved, your order moves to PAID and enters the print batch. For size changes, contact the merch lead before the cutoff date.',
     });
   } catch (error) {
     console.error('preorders error:', error);

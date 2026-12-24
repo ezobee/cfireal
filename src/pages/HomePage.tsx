@@ -70,7 +70,7 @@ export function HomePage() {
   return (
     <div>
       {/* 1. Full-bleed deep blue hero with top-to-bottom cover slideshow on the right */}
-      <section className="cfi-hero-gradient cfi-ring-pattern relative overflow-hidden text-white md:min-h-[580px] lg:min-h-[620px]">
+      <section className="cfi-hero-gradient cfi-ring-pattern relative overflow-hidden text-white md:min-h-[620px] lg:min-h-[660px]">
         {/* Right-side slideshow panel — homepage-only seamless blend into blue canvas */}
         <div className="cfi-home-hero-media isolate relative z-10 h-[340px] w-full overflow-hidden sm:h-[400px] md:absolute md:inset-y-0 md:right-0 md:h-auto md:w-[55%] lg:w-[54%]">
           {heroSlides.map((slide, idx) => (
@@ -144,26 +144,26 @@ export function HomePage() {
         </div>
 
         {/* Left hero text column overlaid cleanly on blue side */}
-        <div className="relative z-10 mx-auto max-w-7xl px-4 py-12 sm:px-6 md:py-16 lg:px-8 lg:py-24">
+        <div className="relative z-10 mx-auto max-w-7xl px-5 py-14 sm:px-8 md:py-20 lg:px-10 lg:py-28">
           <div className="max-w-xl md:w-[50%] lg:w-[49%]">
-            <p className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.18em] text-blue-200">
-              <span className="h-1.5 w-1.5 rounded-full bg-blue-300" />
+            <p className="inline-flex items-center gap-3 text-[11px] font-bold uppercase tracking-[0.2em] text-blue-200/95">
+              <span className="h-px w-6 bg-blue-300/75" aria-hidden="true" />
               {copy.home_hero_eyebrow || '62+ CAMPUSES & GROWING'}
             </p>
 
-            <h1 className="mt-4 text-[2.35rem] font-extrabold leading-[1.06] tracking-tight sm:text-5xl lg:text-[3.75rem]">
+            <h1 className="mt-5 text-[2.4rem] font-extrabold leading-[1.03] tracking-[-0.03em] sm:text-5xl lg:text-[3.85rem]">
               Using God&apos;s Love to Groom the{' '}
               <span className="font-serif-italic font-semibold text-blue-100">Future</span> Today.
             </h1>
 
-            <p className="mt-4 max-w-md text-sm leading-relaxed text-blue-100/90 sm:text-base">
+            <p className="mt-5 max-w-md text-[15px] leading-[1.65] text-blue-100/90 sm:text-base">
               {copy.home_hero_subtitle || "You just found the family you've always wanted."}
             </p>
 
-            <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+            <div className="mt-9 flex flex-col gap-3.5 sm:flex-row sm:flex-wrap sm:items-center">
               <Link
                 to="/jamsummit"
-                className="btn-touch inline-flex items-center justify-center gap-3 rounded-full bg-white pl-6 pr-2.5 text-sm font-bold text-cfi-navy shadow-lg transition hover:bg-blue-50"
+                className="btn-touch inline-flex items-center justify-center gap-3.5 rounded-full bg-white pl-7 pr-2.5 text-sm font-bold text-cfi-navy shadow-lg shadow-blue-950/25 transition hover:bg-blue-50"
               >
                 <span>{copy.home_hero_cta || 'Explore JamSummit'}</span>
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-cfi-royal text-white">
@@ -173,19 +173,19 @@ export function HomePage() {
 
               <Link
                 to="/register"
-                className="btn-touch inline-flex items-center justify-center rounded-full border border-white/35 bg-white/5 px-6 text-sm font-bold text-white backdrop-blur-sm transition hover:bg-white/15"
+                className="btn-touch inline-flex items-center justify-center rounded-full border border-white/30 bg-white/[0.06] px-7 text-sm font-bold text-white backdrop-blur-sm transition hover:bg-white/15"
               >
                 {copy.home_hero_secondary_cta || 'Find Your Campus'}
               </Link>
             </div>
 
-            <div className="mt-9 grid max-w-sm grid-cols-3 gap-4 border-t border-white/15 pt-5">
+            <div className="mt-12 grid max-w-sm grid-cols-3 gap-6 border-t border-white/15 pt-6">
               {heroStats.map((item) => (
                 <div key={item.label}>
-                  <p className="text-lg font-extrabold tracking-tight text-white sm:text-xl">
+                  <p className="text-xl font-extrabold tracking-tight text-white tabular-nums sm:text-[1.4rem]">
                     {item.value}
                   </p>
-                  <p className="mt-0.5 text-[10px] font-medium text-blue-200 sm:text-[11px]">
+                  <p className="mt-1 text-[11px] font-medium text-blue-200/90">
                     {item.label}
                   </p>
                 </div>
@@ -196,24 +196,24 @@ export function HomePage() {
       </section>
 
       {/* 2. 4-Column Stats Strip with vertical hairline dividers */}
-      <section className="border-b border-slate-200 bg-white">
-        <div className="mx-auto grid max-w-7xl grid-cols-2 divide-y divide-slate-100 px-4 py-8 sm:px-6 md:grid-cols-4 md:divide-x md:divide-y-0 md:py-10 lg:px-8">
+      <section className="border-b border-slate-200/80 bg-white">
+        <div className="mx-auto grid max-w-7xl grid-cols-2 divide-y divide-slate-100 px-5 py-10 sm:px-8 md:grid-cols-4 md:divide-x md:divide-y-0 md:py-14 lg:px-10">
           {stats.map((stat) => (
-            <div key={stat.label} className="px-2 py-4 text-left first:md:pl-0 md:px-7 md:py-2">
-              <div className="text-2xl font-extrabold tracking-tight text-cfi-blue sm:text-3xl">
+            <div key={stat.label} className="px-3 py-5 text-left first:md:pl-0 md:px-9 md:py-2">
+              <div className="text-[1.75rem] font-extrabold tracking-[-0.025em] text-cfi-blue tabular-nums sm:text-[2.15rem]">
                 {stat.value}
               </div>
-              <div className="mt-1 text-xs font-medium text-slate-500">{stat.label}</div>
+              <div className="mt-1.5 text-[13px] font-medium text-slate-500">{stat.label}</div>
             </div>
           ))}
         </div>
       </section>
 
       {/* 3. Split Feature Band ("Who We Are") */}
-      <section className="bg-white py-16 sm:py-20">
-        <div className="mx-auto grid max-w-7xl gap-10 px-4 sm:px-6 md:grid-cols-12 md:items-center lg:px-8">
+      <section className="bg-white py-20 sm:py-24 lg:py-28">
+        <div className="mx-auto grid max-w-7xl gap-12 px-5 sm:px-8 md:grid-cols-12 md:items-center lg:gap-16 lg:px-10">
           <div className="md:col-span-5">
-            <div className="cfi-blue-card-gradient cfi-ring-pattern flex aspect-square items-center justify-center overflow-hidden rounded-3xl shadow-xl shadow-blue-900/15">
+            <div className="cfi-blue-card-gradient cfi-ring-pattern flex aspect-square items-center justify-center overflow-hidden rounded-[2rem] shadow-lg shadow-blue-950/12">
               {copy.home_about_image_url ? (
                 <img
                   src={copy.home_about_image_url}
@@ -232,35 +232,42 @@ export function HomePage() {
           </div>
 
           <div className="md:col-span-7">
-            <p className="text-xs font-bold uppercase tracking-widest text-cfi-blue">Who We Are</p>
-            <h2 className="mt-2 text-3xl font-extrabold leading-tight tracking-tight text-cfi-navy sm:text-4xl">
+            <p className="inline-flex items-center gap-2.5 text-[11px] font-bold uppercase tracking-[0.18em] text-cfi-blue">
+              <span className="h-px w-5 bg-cfi-blue/50" aria-hidden="true" />
+              Who We Are
+            </p>
+            <h2 className="mt-3 text-3xl font-extrabold leading-[1.12] tracking-[-0.025em] text-cfi-navy sm:text-[2.5rem]">
               Nigeria&apos;s Foremost{' '}
               <span className="font-serif-italic font-semibold text-cfi-navy">
                 Campus Fellowship.
               </span>
             </h2>
-            <p className="mt-4 text-sm leading-relaxed text-slate-600 sm:text-base">
+            <p className="mt-5 max-w-xl text-[15px] leading-[1.7] text-slate-600 sm:text-base">
               {copy.home_about_body || copy.about_history}
             </p>
 
-            <div className="mt-6 grid gap-4 sm:grid-cols-2">
-              <div className="rounded-2xl border border-cfi-border bg-cfi-mist p-5">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-cfi-blue">
+            <div className="mt-8 grid gap-5 sm:grid-cols-2">
+              <div className="rounded-2xl border border-slate-200/80 bg-cfi-mist p-6">
+                <h3 className="text-[11px] font-bold uppercase tracking-[0.14em] text-cfi-blue">
                   Our Vision
                 </h3>
-                <p className="mt-2 text-xs leading-relaxed text-slate-600">{copy.about_vision}</p>
+                <p className="mt-2.5 text-[13px] leading-[1.65] text-slate-600">
+                  {copy.about_vision}
+                </p>
               </div>
-              <div className="rounded-2xl border border-cfi-border bg-cfi-mist p-5">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-cfi-blue">
+              <div className="rounded-2xl border border-slate-200/80 bg-cfi-mist p-6">
+                <h3 className="text-[11px] font-bold uppercase tracking-[0.14em] text-cfi-blue">
                   Our Mission
                 </h3>
-                <p className="mt-2 text-xs leading-relaxed text-slate-600">{copy.about_mission}</p>
+                <p className="mt-2.5 text-[13px] leading-[1.65] text-slate-600">
+                  {copy.about_mission}
+                </p>
               </div>
             </div>
 
             <Link
               to="/about"
-              className="btn-touch mt-7 inline-flex items-center gap-2 rounded-full bg-cfi-navy px-6 text-sm font-bold text-white transition hover:bg-cfi-blue"
+              className="btn-touch mt-9 inline-flex items-center gap-2.5 rounded-full bg-cfi-navy px-7 text-sm font-bold text-white transition hover:bg-cfi-blue"
             >
               More About Us
               <ArrowRight className="h-4 w-4" />
@@ -270,30 +277,30 @@ export function HomePage() {
       </section>
 
       {/* 4. Events Band ("Come Experience in person") */}
-      <section className="bg-white pb-16 sm:pb-20">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <h2 className="text-3xl font-extrabold tracking-tight text-cfi-navy sm:text-4xl">
+      <section className="bg-white pb-20 sm:pb-24 lg:pb-28">
+        <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
+          <h2 className="text-3xl font-extrabold tracking-[-0.025em] text-cfi-navy sm:text-[2.4rem]">
             Come Experience{' '}
             <span className="font-serif-italic font-semibold text-cfi-blue">in person</span>
           </h2>
 
-          <div className="mt-8 grid gap-6 md:grid-cols-[1.38fr_1fr]">
+          <div className="mt-10 grid gap-6 md:grid-cols-[1.38fr_1fr] lg:gap-8">
             <Link
               to="/jamsummit"
-              className="cfi-blue-card-gradient cfi-ring-corner group flex min-h-[260px] flex-col justify-between rounded-3xl p-8 text-white shadow-lg transition hover:opacity-95"
+              className="cfi-blue-card-gradient cfi-ring-corner group flex min-h-[300px] flex-col justify-between rounded-[2rem] p-8 text-white shadow-lg shadow-blue-950/15 transition hover:opacity-95 sm:min-h-[330px] sm:p-10 lg:p-11"
             >
               <div className="relative z-10">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-blue-100">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-blue-100">
                   Flagship Gathering
                 </span>
-                <h3 className="mt-5 text-3xl font-extrabold tracking-tight">
+                <h3 className="mt-6 text-3xl font-extrabold tracking-[-0.02em] sm:text-[2.15rem]">
                   {settings.event_name}
                 </h3>
-                <p className="mt-2 max-w-md text-sm leading-relaxed text-blue-100">
+                <p className="mt-3 max-w-md text-[15px] leading-[1.65] text-blue-100/95">
                   {settings.jamsummit_hero_subtitle}
                 </p>
               </div>
-              <span className="btn-touch relative z-10 mt-8 inline-flex w-fit items-center gap-2 rounded-full bg-white px-6 text-xs font-bold text-cfi-navy">
+              <span className="btn-touch relative z-10 mt-10 inline-flex w-fit items-center gap-2 rounded-full bg-white px-7 text-xs font-bold text-cfi-navy">
                 Register for Summit
                 <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
               </span>
@@ -301,19 +308,21 @@ export function HomePage() {
 
             <Link
               to="/register"
-              className="group flex min-h-[260px] flex-col justify-between rounded-3xl border border-cfi-border bg-cfi-mist p-8 text-cfi-navy transition hover:border-cfi-blue/40 hover:shadow-md"
+              className="group flex min-h-[300px] flex-col justify-between rounded-[2rem] border border-slate-200/80 bg-cfi-mist p-8 text-cfi-navy transition hover:border-cfi-blue/40 hover:shadow-md sm:min-h-[330px] sm:p-10 lg:p-11"
             >
               <div>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-100 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-cfi-blue">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-100/80 px-3.5 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-cfi-blue">
                   International Conference
                 </span>
-                <h3 className="mt-5 text-2xl font-extrabold sm:text-3xl">IPC 2027</h3>
-                <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                <h3 className="mt-6 text-2xl font-extrabold tracking-[-0.02em] sm:text-[2rem]">
+                  IPC 2027
+                </h3>
+                <p className="mt-3 text-[15px] leading-[1.65] text-slate-600">
                   Join delegates, alumni, and campus ministers across chapters for worship,
                   leadership labs, and fellowship.
                 </p>
               </div>
-              <span className="btn-touch mt-8 inline-flex w-fit items-center gap-2 rounded-full bg-cfi-royal px-6 text-xs font-bold text-white">
+              <span className="btn-touch mt-10 inline-flex w-fit items-center gap-2 rounded-full bg-cfi-royal px-7 text-xs font-bold text-white">
                 Register for IPC 2027
                 <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
               </span>
@@ -322,19 +331,20 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* 5. Dark 4-Column Core Competence Band (inspired by cfireal.org, in CFI navy) */}
-      <section className="bg-cfi-navy-deep py-16 text-white sm:py-20">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      {/* 5. Dark 4-Column Core Competence Band — ruled columns instead of boxed cards */}
+      <section className="bg-cfi-navy-deep py-20 text-white sm:py-24 lg:py-28">
+        <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
           <div className="max-w-2xl">
-            <p className="text-xs font-bold uppercase tracking-widest text-blue-300">
+            <p className="inline-flex items-center gap-2.5 text-[11px] font-bold uppercase tracking-[0.18em] text-blue-300">
+              <span className="h-px w-5 bg-blue-300/60" aria-hidden="true" />
               The Things That Come Naturally to Us
             </p>
-            <h2 className="mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl">
+            <h2 className="mt-3 text-3xl font-extrabold tracking-[-0.025em] sm:text-[2.4rem]">
               Our Core Competence.
             </h2>
           </div>
 
-          <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-14 grid gap-10 sm:grid-cols-2 lg:grid-cols-4 lg:gap-9">
             {[
               {
                 num: '01',
@@ -361,44 +371,47 @@ export function HomePage() {
                 key={item.num}
                 data-reveal=""
                 data-reveal-delay={String((idx % 4) + 1)}
-                className="rounded-2xl border border-white/10 bg-white/5 p-6 backdrop-blur-xs transition hover:border-blue-400/40 hover:bg-white/10"
+                className="border-t border-white/20 pt-6"
               >
-                <span className="text-xs font-extrabold tracking-widest text-blue-300">
+                <span className="text-[11px] font-extrabold tracking-[0.18em] text-blue-300 tabular-nums">
                   {item.num}
                 </span>
-                <h3 className="mt-3 text-lg font-extrabold text-white">{item.title}</h3>
-                <p className="mt-2 text-xs leading-relaxed text-blue-100/85">{item.desc}</p>
+                <h3 className="mt-4 text-lg font-extrabold tracking-tight text-white">
+                  {item.title}
+                </h3>
+                <p className="mt-2.5 text-[13px] leading-[1.65] text-blue-100/80">{item.desc}</p>
               </div>
             ))}
           </div>
 
-          <p className="mt-8 text-xs font-semibold italic text-blue-200">
+          <p className="mt-12 border-t border-white/10 pt-6 text-[13px] font-medium italic text-blue-200/90">
             &ldquo;We graduate from school, but we don&apos;t graduate from CFi.&rdquo;
           </p>
         </div>
       </section>
 
       {/* 6. Community Strip ("Stay Connected With @cfireal") */}
-      <section className="bg-cfi-mist py-16 sm:py-20">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <section className="bg-cfi-mist py-20 sm:py-24 lg:py-28">
+        <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="text-xs font-bold uppercase tracking-widest text-cfi-blue">
+              <p className="inline-flex items-center gap-2.5 text-[11px] font-bold uppercase tracking-[0.18em] text-cfi-blue">
+                <span className="h-px w-5 bg-cfi-blue/50" aria-hidden="true" />
                 Community &amp; Media
               </p>
-              <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-cfi-navy sm:text-3xl">
+              <h2 className="mt-2.5 text-2xl font-extrabold tracking-[-0.025em] text-cfi-navy sm:text-[2.15rem]">
                 Stay Connected With @cfireal
               </h2>
             </div>
             <Link
               to="/media"
-              className="btn-touch inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-5 text-xs font-bold text-cfi-navy transition hover:border-cfi-blue hover:text-cfi-blue"
+              className="btn-touch inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-6 text-xs font-bold text-cfi-navy transition hover:border-cfi-blue hover:text-cfi-blue"
             >
               Open Media Gallery
             </Link>
           </div>
 
-          <div className="mt-8 grid gap-5 md:grid-cols-3">
+          <div className="mt-10 grid gap-6 md:grid-cols-3 lg:gap-7">
             {channels.map((ch, idx) => {
               const Icon = ch.icon;
               return (
@@ -406,22 +419,24 @@ export function HomePage() {
                   key={ch.title}
                   data-reveal=""
                   data-reveal-delay={String(idx + 1)}
-                  className="rounded-2xl border border-cfi-border bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+                  className="flex flex-col justify-between rounded-[1.5rem] border border-slate-200/80 bg-white p-7 transition hover:border-cfi-blue/40 hover:shadow-md sm:p-8"
                 >
-                  <div
-                    className={`flex h-11 w-11 items-center justify-center rounded-xl ${
-                      ch.solid ? 'bg-cfi-royal text-white' : 'bg-cfi-ice text-cfi-blue'
-                    }`}
-                  >
-                    <Icon className="h-5 w-5" />
+                  <div>
+                    <div
+                      className={`flex h-11 w-11 items-center justify-center rounded-xl ${
+                        ch.solid ? 'bg-cfi-royal text-white' : 'bg-cfi-ice text-cfi-blue'
+                      }`}
+                    >
+                      <Icon className="h-5 w-5" />
+                    </div>
+                    <h3 className="mt-6 text-[17px] font-extrabold text-cfi-navy">{ch.title}</h3>
+                    <p className="mt-2.5 text-sm leading-[1.65] text-slate-600">{ch.text}</p>
                   </div>
-                  <h3 className="mt-5 text-base font-extrabold text-cfi-navy">{ch.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-slate-600">{ch.text}</p>
                   <a
                     href={ch.href}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-link mt-4 inline-flex items-center gap-1 text-xs font-bold text-cfi-blue hover:underline"
+                    className="inline-link mt-6 inline-flex w-fit items-center gap-1.5 text-xs font-bold text-cfi-blue hover:underline"
                   >
                     {ch.linkLabel}
                     <ArrowRight className="h-3.5 w-3.5" />
@@ -434,47 +449,47 @@ export function HomePage() {
       </section>
 
       {/* 7. Freshers & Graduates Connect Hook + Blue CTA Banner */}
-      <section className="px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
-        <div className="mx-auto mb-6 flex max-w-7xl flex-col items-start justify-between gap-4 rounded-3xl border border-cfi-border bg-white p-6 shadow-sm sm:flex-row sm:items-center sm:p-8">
+      <section className="px-5 py-20 sm:px-8 sm:py-24 lg:px-10 lg:py-28">
+        <div className="mx-auto mb-8 flex max-w-7xl flex-col items-start justify-between gap-6 rounded-[2rem] border border-slate-200/80 bg-white p-7 sm:flex-row sm:items-center sm:p-10">
           <div>
-            <p className="text-xs font-bold uppercase tracking-widest text-cfi-blue">
+            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-cfi-blue">
               Freshers &amp; Graduates Connect
             </p>
-            <h3 className="mt-1 text-xl font-extrabold text-cfi-navy sm:text-2xl">
-              Just got admission — or graduating soon?
+            <h3 className="mt-2 text-xl font-extrabold tracking-[-0.02em] text-cfi-navy sm:text-2xl">
+              Just got admission, or graduating soon?
             </h3>
-            <p className="mt-1 max-w-2xl text-sm text-slate-600">
+            <p className="mt-2 max-w-2xl text-[15px] leading-[1.65] text-slate-600">
               We love to share in your joy and connect you with a CFi chapter near you across 62+
               tertiary institutions, or welcome you into our alumni family.
             </p>
           </div>
           <Link
             to="/register"
-            className="btn-touch inline-flex shrink-0 items-center justify-center rounded-full bg-cfi-navy px-6 text-sm font-bold text-white transition hover:bg-cfi-blue"
+            className="btn-touch inline-flex shrink-0 items-center justify-center rounded-full bg-cfi-navy px-7 text-sm font-bold text-white transition hover:bg-cfi-blue"
           >
             Connect With Us
           </Link>
         </div>
 
-        <div className="cfi-banner-gradient mx-auto flex max-w-7xl flex-col items-start justify-between gap-6 rounded-3xl px-6 py-10 text-white sm:flex-row sm:items-center sm:px-12 sm:py-12">
+        <div className="cfi-banner-gradient mx-auto flex max-w-7xl flex-col items-start justify-between gap-8 rounded-[2rem] px-7 py-12 text-white sm:flex-row sm:items-center sm:px-12 sm:py-16 lg:px-14">
           <div>
-            <p className="text-xs font-bold uppercase tracking-widest text-blue-200">
+            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-blue-200">
               {settings.event_name}
             </p>
-            <h2 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">
+            <h2 className="mt-2.5 max-w-xl text-2xl font-extrabold leading-tight tracking-[-0.02em] sm:text-[2.1rem]">
               Ready to Be Part of What God is Doing on Campus?
             </h2>
           </div>
           <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
             <Link
               to="/register"
-              className="btn-touch inline-flex items-center justify-center rounded-full bg-white px-6 text-sm font-bold text-cfi-navy transition hover:bg-blue-50"
+              className="btn-touch inline-flex items-center justify-center rounded-full bg-white px-7 text-sm font-bold text-cfi-navy transition hover:bg-blue-50"
             >
               Register Now
             </Link>
             <Link
               to="/jamsummit"
-              className="btn-touch inline-flex items-center justify-center rounded-full border border-white/30 px-6 text-sm font-bold text-white transition hover:bg-white/10"
+              className="btn-touch inline-flex items-center justify-center rounded-full border border-white/30 px-7 text-sm font-bold text-white transition hover:bg-white/10"
             >
               Explore JamSummit
             </Link>

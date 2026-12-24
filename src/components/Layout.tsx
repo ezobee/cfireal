@@ -115,7 +115,7 @@ export function Layout({ children }: { children: ReactNode }) {
             </div>
           </Link>
 
-          <nav className="hidden items-center gap-6 lg:flex" aria-label="Main navigation">
+          <nav className="hidden items-center gap-7 lg:flex" aria-label="Main navigation">
             {NAV_LINKS.map((link) => (
               <NavLink
                 key={link.to}
@@ -251,7 +251,7 @@ export function Layout({ children }: { children: ReactNode }) {
 
       {/*footer*/}
       <footer className="border-t border-white/10 bg-cfi-navy-deep text-white">
-        <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl px-5 py-16 sm:px-8 lg:px-10 lg:py-20">
           <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <Link to="/" className="inline-flex items-center gap-3">

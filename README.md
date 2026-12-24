@@ -8,7 +8,7 @@ Website, delegate registration, preorder merch store, folder-based media gallery
 - **Backend / API proxy:** Netlify Functions (`netlify/functions/*`) mapped to `/api/*`
 - **Database:** Turso (libSQL / SQLite) using `db/schema.sql` and `db/seed.sql`
 - **Media storage:** Cloudflare R2 (images compressed to WebP client-side; MP4/WebM videos)
-- **Payments:** Bank transfer receipt upload for summit registration; Paystack / WhatsApp options for merch preorders
+- **Payments:** Bank transfer receipt upload (pending admin verification) for both summit registration and merch preorders
 
 ## Project Structure
 
@@ -70,9 +70,7 @@ Website, delegate registration, preorder merch store, folder-based media gallery
    R2_BUCKET_NAME=jamsummit-media
    R2_PUBLIC_BASE_URL=https://pub-xxxxxxxx.r2.dev
 
-   PAYSTACK_SECRET_KEY=sk_test_or_live_key
    ADMIN_API_TOKEN=change_this_secret
-   VITE_PAYSTACK_PUBLIC_KEY=pk_test_or_live_key
    VITE_R2_PUBLIC_BASE_URL=https://pub-xxxxxxxx.r2.dev
    ```
 
@@ -108,4 +106,4 @@ Website, delegate registration, preorder merch store, folder-based media gallery
 
 `netlify.toml` is preconfigured to run `npm run build`, publish `dist/`, bundle `netlify/functions`, route `/api/admin/*` and `/api/*` to the corresponding functions, and fall back to `index.html` for client-side routes.
 
-Mirror every variable from `.env` in **Netlify Site Configuration -> Environment Variables** before deploying. Keep secret tokens (`TURSO_AUTH_TOKEN`, `R2_SECRET_ACCESS_KEY`, `PAYSTACK_SECRET_KEY`, `ADMIN_API_TOKEN`) without a `VITE_` prefix so they stay server-side only.
+Mirror every variable from `.env` in **Netlify Site Configuration -> Environment Variables** before deploying. Keep secret tokens (`TURSO_AUTH_TOKEN`, `R2_SECRET_ACCESS_KEY`, `ADMIN_API_TOKEN`) without a `VITE_` prefix so they stay server-side only.

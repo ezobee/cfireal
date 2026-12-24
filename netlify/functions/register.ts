@@ -1,5 +1,5 @@
 import type { Handler } from '@netlify/functions';
-import { getDb, isDatabaseConfigured } from './lib/db';
+import { ensureSchemaUpToDate, getDb, isDatabaseConfigured } from './lib/db';
 import { handleOptions, json, parseJsonBody } from './lib/http';
 import { cleanText, isValidEmail, normalizeEmail, normalizePhone } from './lib/validation';
 
@@ -118,6 +118,7 @@ export const handler: Handler = async (event) => {
 
   try {
     const db = getDb();
+    await ensureSchemaUpToDate(db);
 
     const settingsRes = await db.execute(
       'SELECT registration_open, whatsapp_group_url, event_name, event_date_wat, venue FROM site_settings WHERE id = 1',
