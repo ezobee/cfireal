@@ -48,6 +48,9 @@ export const FALLBACK_BOOTSTRAP: BootstrapPayload = {
     home_highlights_title: 'The summit of our lives',
     about_headline: 'Raising Leaders Sound in Spirit, Soul & Body.',
     about_banner_image_url: '',
+    freshers_image_1_url: '',
+    freshers_image_2_url: '',
+    freshers_image_3_url: '',
     about_mission:
       'To raise effective and efficient Christian leaders and Disciples of Christ who are sound in spirit, soul and body; excelling in their chosen fields (Academics, Professions, Politics, Business, Ministry, Sports, Entertainment, Tourism, Arts and Culture) by deliberate training.',
     about_vision:

@@ -33,6 +33,9 @@ import type {
 } from '../types/site';
 import cfiLogo from '../assets/cfi-logo.png';
 import jamsummitLogo from '../assets/jamsummit.png';
+import freshersFallback1 from '../assets/hero/hero-2.jpg';
+import freshersFallback2 from '../assets/hero/hero-4.jpg';
+import freshersFallback3 from '../assets/hero/hero-6.jpg';
 
 const ADMIN_TABS = [
   'Pages & Copy',
@@ -624,6 +627,27 @@ export function AdminPage() {
                     fallbackPreviewSrc={jamsummitLogo}
                     fallbackLabel="jamsummit.png"
                     darkPreviewBackdrop
+                  />
+                  <ImageField
+                    label="Freshers & Graduates Photo 1"
+                    value={copyDraft.freshers_image_1_url ?? ''}
+                    onChange={(val) => setCopyDraft({ ...copyDraft, freshers_image_1_url: val })}
+                    fallbackPreviewSrc={freshersFallback1}
+                    fallbackLabel="hero-2.jpg"
+                  />
+                  <ImageField
+                    label="Freshers & Graduates Photo 2"
+                    value={copyDraft.freshers_image_2_url ?? ''}
+                    onChange={(val) => setCopyDraft({ ...copyDraft, freshers_image_2_url: val })}
+                    fallbackPreviewSrc={freshersFallback2}
+                    fallbackLabel="hero-4.jpg"
+                  />
+                  <ImageField
+                    label="Freshers & Graduates Photo 3"
+                    value={copyDraft.freshers_image_3_url ?? ''}
+                    onChange={(val) => setCopyDraft({ ...copyDraft, freshers_image_3_url: val })}
+                    fallbackPreviewSrc={freshersFallback3}
+                    fallbackLabel="hero-6.jpg"
                   />
                 </div>
               </div>

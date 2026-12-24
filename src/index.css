@@ -46,7 +46,7 @@
 
   /* Ensure touch targets stay comfortable on mobile */
   button:not(.inline-link),
-  a.btn-touch {
+  .btn-touch {
     min-height: 44px;
   }
 

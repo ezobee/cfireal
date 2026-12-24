@@ -4,15 +4,34 @@ import {
   ArrowRight,
   ChevronDown,
   Globe2,
-  Play,
-  Sparkles,
-  Users,
 } from 'lucide-react';
 import { useSite } from '../context/SiteContext';
 import { resolveHomepageHeroSlides } from '../lib/heroSlides';
 import { AnnouncementMarquee } from '../components/AnnouncementMarquee';
+import cfiLogo from '../assets/cfi-logo.png';
 import jamsummitLogo from '../assets/jamsummit.png';
 import welcomePhoto from '../assets/hero/hero-4.jpg';
+import freshersFallback1 from '../assets/hero/hero-2.jpg';
+import freshersFallback2 from '../assets/hero/hero-4.jpg';
+import freshersFallback3 from '../assets/hero/hero-6.jpg';
+
+function TelegramMark() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5 fill-current" aria-hidden="true">
+      <path d="M21.944 4.186a1.15 1.15 0 0 0-1.22-.187L2.64 11.12a1.02 1.02 0 0 0 .06 1.925l4.48 1.49 1.72 5.38a.95.95 0 0 0 1.61.36l2.49-2.55 4.89 3.6c.49.36 1.19.1 1.32-.5l3.09-15.46a1.15 1.15 0 0 0-.356-1.179ZM9.53 13.73l8.67-5.43-6.64 7.05-.37 3.13-1.41-4.38-.25-.37Z" />
+    </svg>
+  );
+}
+
+function InstagramMark() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5 fill-none stroke-current" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="2.5" y="2.5" width="19" height="19" rx="5.5" />
+      <circle cx="12" cy="12" r="4.2" />
+      <circle cx="17.5" cy="6.5" r="1" className="fill-current stroke-none" />
+    </svg>
+  );
+}
 
 const FIRST_TIME_FAQS = [
   {
@@ -65,28 +84,59 @@ export function HomePage() {
 
   const channels = [
     {
-      icon: Sparkles,
+      key: 'telegram',
       title: 'CFI Refresh',
       text: 'Mid-week scripture reflections, devotionals, and prayer prompts on Telegram (@cfireal).',
       linkLabel: 'Join on Telegram',
       href: telegramUrl,
-      solid: true,
+      badge: (
+        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#229ED9] text-white shadow-sm">
+          <TelegramMark />
+        </div>
+      ),
     },
     {
-      icon: Play,
+      key: 'instagram',
       title: 'CFI Xperience',
       text: 'Messages, worship sessions, and summit livestreams on Instagram.',
       linkLabel: 'Watch on Instagram',
       href: 'https://www.instagram.com/cfireal/',
-      solid: false,
+      badge: (
+        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-tr from-[#f58529] via-[#dd2a7b] to-[#8134af] text-white shadow-sm">
+          <InstagramMark />
+        </div>
+      ),
     },
     {
-      icon: Users,
+      key: 'cfi',
       title: 'Weekly Fellowship',
       text: 'Meet students on campus for worship, word, and genuine friendship.',
       linkLabel: 'Join WhatsApp',
       href: settings.whatsapp_group_url,
-      solid: false,
+      badge: (
+        <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm">
+          <img
+            src={cfiLogo}
+            alt="Christian Fellowship International logo"
+            className="h-full w-full object-contain"
+          />
+        </div>
+      ),
+    },
+  ];
+
+  const freshersPhotos = [
+    {
+      src: copy.freshers_image_1_url || freshersFallback1,
+      alt: 'CFi freshers celebrating together in fellowship',
+    },
+    {
+      src: copy.freshers_image_2_url || freshersFallback2,
+      alt: 'Smiling new CFi campus student',
+    },
+    {
+      src: copy.freshers_image_3_url || freshersFallback3,
+      alt: 'CFi students welcoming freshers and graduates',
     },
   ];
 
@@ -326,9 +376,9 @@ export function HomePage() {
                   {settings.jamsummit_hero_subtitle}
                 </p>
               </div>
-              <span className="btn-touch relative z-10 mt-10 inline-flex w-fit items-center gap-2 rounded-full bg-white px-7 text-xs font-bold text-cfi-navy">
+              <span className="btn-touch relative z-10 mt-10 inline-flex min-h-11 w-fit items-center gap-2 rounded-full bg-white px-7 py-2.5 text-sm font-bold text-cfi-navy shadow-sm transition group-hover:bg-blue-50">
                 Register for Summit
-                <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
+                <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
               </span>
             </Link>
 
@@ -348,9 +398,9 @@ export function HomePage() {
                   leadership labs, and fellowship.
                 </p>
               </div>
-              <span className="btn-touch mt-10 inline-flex w-fit items-center gap-2 rounded-full bg-cfi-royal px-7 text-xs font-bold text-white">
+              <span className="btn-touch mt-10 inline-flex min-h-11 w-fit items-center gap-2 rounded-full bg-cfi-royal px-7 py-2.5 text-sm font-bold text-white shadow-sm transition group-hover:bg-cfi-navy">
                 Register for IPC 2027
-                <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
+                <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
               </span>
             </Link>
           </div>
@@ -438,38 +488,29 @@ export function HomePage() {
           </div>
 
           <div className="mt-10 grid gap-6 md:grid-cols-3 lg:gap-7">
-            {channels.map((ch, idx) => {
-              const Icon = ch.icon;
-              return (
-                <article
-                  key={ch.title}
-                  data-reveal=""
-                  data-reveal-delay={String(idx + 1)}
-                  className="flex flex-col justify-between rounded-[1.5rem] border border-slate-200/80 bg-white p-7 transition hover:border-cfi-blue/40 hover:shadow-md sm:p-8"
+            {channels.map((ch, idx) => (
+              <article
+                key={ch.key}
+                data-reveal=""
+                data-reveal-delay={String(idx + 1)}
+                className="flex flex-col justify-between rounded-[1.5rem] border border-slate-200/80 bg-white p-7 transition hover:border-cfi-blue/40 hover:shadow-md sm:p-8"
+              >
+                <div>
+                  {ch.badge}
+                  <h3 className="mt-6 text-[17px] font-extrabold text-cfi-navy">{ch.title}</h3>
+                  <p className="mt-2.5 text-sm leading-[1.65] text-slate-600">{ch.text}</p>
+                </div>
+                <a
+                  href={ch.href}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-link mt-6 inline-flex w-fit items-center gap-1.5 text-xs font-bold text-cfi-blue hover:underline"
                 >
-                  <div>
-                    <div
-                      className={`flex h-11 w-11 items-center justify-center rounded-xl ${
-                        ch.solid ? 'bg-cfi-royal text-white' : 'bg-cfi-ice text-cfi-blue'
-                      }`}
-                    >
-                      <Icon className="h-5 w-5" />
-                    </div>
-                    <h3 className="mt-6 text-[17px] font-extrabold text-cfi-navy">{ch.title}</h3>
-                    <p className="mt-2.5 text-sm leading-[1.65] text-slate-600">{ch.text}</p>
-                  </div>
-                  <a
-                    href={ch.href}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-link mt-6 inline-flex w-fit items-center gap-1.5 text-xs font-bold text-cfi-blue hover:underline"
-                  >
-                    {ch.linkLabel}
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </a>
-                </article>
-              );
-            })}
+                  {ch.linkLabel}
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </a>
+              </article>
+            ))}
           </div>
         </div>
       </section>
@@ -541,8 +582,8 @@ export function HomePage() {
 
       {/* 7. Freshers & Graduates Connect Hook + Blue CTA Banner */}
       <section className="px-5 py-20 sm:px-8 sm:py-24 lg:px-10 lg:py-28">
-        <div className="mx-auto mb-8 flex max-w-7xl flex-col items-start justify-between gap-6 rounded-[2rem] border border-slate-200/80 bg-white p-7 sm:flex-row sm:items-center sm:p-10">
-          <div>
+        <div className="mx-auto mb-8 grid max-w-7xl gap-8 rounded-[2rem] border border-slate-200/80 bg-white p-7 sm:p-10 lg:grid-cols-12 lg:items-center">
+          <div className="lg:col-span-7">
             <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-cfi-blue">
               Freshers &amp; Graduates Connect
             </p>
@@ -553,13 +594,29 @@ export function HomePage() {
               We love to share in your joy and connect you with a CFi chapter near you across 62+
               tertiary institutions, or welcome you into our alumni family.
             </p>
+            <Link
+              to="/register"
+              className="btn-touch mt-6 inline-flex shrink-0 items-center justify-center rounded-full bg-cfi-navy px-7 text-sm font-bold text-white transition hover:bg-cfi-blue"
+            >
+              Connect With Us
+            </Link>
           </div>
-          <Link
-            to="/register"
-            className="btn-touch inline-flex shrink-0 items-center justify-center rounded-full bg-cfi-navy px-7 text-sm font-bold text-white transition hover:bg-cfi-blue"
-          >
-            Connect With Us
-          </Link>
+
+          <div className="grid grid-cols-3 gap-2.5 sm:gap-3.5 lg:col-span-5">
+            {freshersPhotos.map((photo, idx) => (
+              <div
+                key={`${photo.src.slice(0, 40)}-${idx}`}
+                className="overflow-hidden rounded-2xl bg-cfi-mist shadow-sm"
+              >
+                <img
+                  src={photo.src}
+                  alt={photo.alt}
+                  loading="lazy"
+                  className="aspect-[3/4] w-full object-cover object-top transition duration-300 hover:scale-105"
+                />
+              </div>
+            ))}
+          </div>
         </div>
 
         <div className="cfi-banner-gradient mx-auto flex max-w-7xl flex-col items-start justify-between gap-8 rounded-[2rem] px-7 py-12 text-white sm:flex-row sm:items-center sm:px-12 sm:py-16 lg:px-14">
