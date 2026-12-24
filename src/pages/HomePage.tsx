@@ -1,0 +1,486 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  ArrowRight,
+  Globe2,
+  Play,
+  Sparkles,
+  Users,
+} from 'lucide-react';
+import { useSite } from '../context/SiteContext';
+import { resolveHomepageHeroSlides } from '../lib/heroSlides';
+import jamsummitLogo from '../assets/jamsummit.png';
+
+export function HomePage() {
+  const { data } = useSite();
+  const { settings, copy } = data;
+  const telegramUrl = settings.telegram_url || 'https://t.me/cfireal';
+  const heroSlides = useMemo(() => resolveHomepageHeroSlides(copy), [copy]);
+  const [activeSlide, setActiveSlide] = useState(0);
+  const safeSlideIndex = activeSlide < heroSlides.length ? activeSlide : 0;
+
+  useEffect(() => {
+    if (heroSlides.length <= 1) return;
+    const timer = window.setInterval(() => {
+      setActiveSlide((prev) => (prev + 1) % heroSlides.length);
+    }, 4000);
+    return () => window.clearInterval(timer);
+  }, [heroSlides.length]);
+
+  const heroStats = [
+    { value: '62+', label: 'Active Campuses' },
+    { value: '6.6K+', label: 'Students Reached' },
+    { value: '+3.5K', label: 'Annual Attendees' },
+  ];
+
+  const stats = [
+    { value: '62+', label: 'Campus Chapters Across Nigeria' },
+    { value: '6,649', label: 'Active Student Members' },
+    { value: '5,224', label: 'Worship & Event Alumni' },
+    { value: '33 Years', label: 'Legacy of Leadership' },
+  ];
+
+  const channels = [
+    {
+      icon: Sparkles,
+      title: 'CFI Refresh',
+      text: 'Mid-week scripture reflections, devotionals, and prayer prompts on Telegram (@cfireal).',
+      linkLabel: 'Join on Telegram',
+      href: telegramUrl,
+      solid: true,
+    },
+    {
+      icon: Play,
+      title: 'CFI Xperience',
+      text: 'Messages, worship sessions, and summit livestreams on Instagram.',
+      linkLabel: 'Watch on Instagram',
+      href: 'https://www.instagram.com/cfireal/',
+      solid: false,
+    },
+    {
+      icon: Users,
+      title: 'Weekly Fellowship',
+      text: 'Meet students on campus for worship, word, and genuine friendship.',
+      linkLabel: 'Join WhatsApp',
+      href: settings.whatsapp_group_url,
+      solid: false,
+    },
+  ];
+
+  return (
+    <div>
+      {/* 1. Full-bleed deep blue hero with top-to-bottom cover slideshow on the right */}
+      <section className="cfi-hero-gradient cfi-ring-pattern relative overflow-hidden text-white md:min-h-[580px] lg:min-h-[620px]">
+        {/* Right-side slideshow panel — homepage-only seamless blend into blue canvas */}
+        <div className="cfi-home-hero-media isolate relative z-10 h-[340px] w-full overflow-hidden sm:h-[400px] md:absolute md:inset-y-0 md:right-0 md:h-auto md:w-[55%] lg:w-[54%]">
+          {heroSlides.map((slide, idx) => (
+            <img
+              key={`${slide.src.slice(0, 64)}-${idx}`}
+              src={slide.src}
+              alt={slide.alt}
+              className={`cfi-home-hero-media-img absolute inset-0 h-full w-full object-cover object-top transition-opacity duration-1000 ${
+                idx === safeSlideIndex ? 'opacity-100' : 'opacity-0'
+              }`}
+            />
+          ))}
+
+          {/* Homepage-only blue color wash & directional/radial vignettes */}
+          <div
+            className="cfi-home-hero-color-wash pointer-events-none absolute inset-0"
+            aria-hidden="true"
+          />
+          <div
+            className="cfi-home-hero-tint pointer-events-none absolute inset-0"
+            aria-hidden="true"
+          />
+
+          {/* Top-right floating JAM Summit white pill */}
+          <Link
+            to="/jamsummit"
+            className="btn-touch absolute right-4 top-4 z-20 inline-flex items-center gap-2.5 rounded-2xl bg-white px-3.5 py-2 text-cfi-navy shadow-xl transition hover:-translate-y-0.5 sm:right-6 sm:top-6"
+          >
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-cfi-navy p-1">
+              <img src={jamsummitLogo} alt="" className="h-full w-full object-contain" />
+            </span>
+            <span className="text-left leading-tight">
+              <span className="block text-[11px] font-extrabold text-cfi-navy">JAM Summit</span>
+              <span className="block text-[10px] font-medium text-slate-500">
+                Call of Duty &apos;27
+              </span>
+            </span>
+          </Link>
+
+          {/* Bottom-center floating CFI Xpansion blue pill */}
+          <Link
+            to="/about"
+            className="btn-touch absolute bottom-10 left-1/2 z-20 inline-flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full bg-cfi-royal px-5 text-xs font-bold text-white shadow-xl shadow-blue-950/40 ring-1 ring-white/25 transition hover:bg-cfi-blue md:bottom-11"
+          >
+            <Globe2 className="h-4 w-4 text-blue-100" />
+            <span>CFI Xpansion</span>
+          </Link>
+
+          {/* Slide indicator dots */}
+          {heroSlides.length > 1 && (
+            <div
+              className="absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5"
+              role="tablist"
+              aria-label="Hero slideshow controls"
+            >
+              {heroSlides.map((slide, idx) => (
+                <button
+                  key={`${slide.src.slice(0, 48)}-${idx}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={idx === safeSlideIndex}
+                  aria-label={`Show photo ${idx + 1}`}
+                  onClick={() => setActiveSlide(idx)}
+                  className={`inline-link h-2 rounded-full transition-all ${
+                    idx === safeSlideIndex ? 'w-6 bg-white' : 'w-2 bg-white/50 hover:bg-white/80'
+                  }`}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Left hero text column overlaid cleanly on blue side */}
+        <div className="relative z-10 mx-auto max-w-7xl px-4 py-12 sm:px-6 md:py-16 lg:px-8 lg:py-24">
+          <div className="max-w-xl md:w-[50%] lg:w-[49%]">
+            <p className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.18em] text-blue-200">
+              <span className="h-1.5 w-1.5 rounded-full bg-blue-300" />
+              {copy.home_hero_eyebrow || '62+ CAMPUSES & GROWING'}
+            </p>
+
+            <h1 className="mt-4 text-[2.35rem] font-extrabold leading-[1.06] tracking-tight sm:text-5xl lg:text-[3.75rem]">
+              Using God&apos;s Love to Groom the{' '}
+              <span className="font-serif-italic font-semibold text-blue-100">Future</span> Today.
+            </h1>
+
+            <p className="mt-4 max-w-md text-sm leading-relaxed text-blue-100/90 sm:text-base">
+              {copy.home_hero_subtitle || "You just found the family you've always wanted."}
+            </p>
+
+            <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+              <Link
+                to="/jamsummit"
+                className="btn-touch inline-flex items-center justify-center gap-3 rounded-full bg-white pl-6 pr-2.5 text-sm font-bold text-cfi-navy shadow-lg transition hover:bg-blue-50"
+              >
+                <span>{copy.home_hero_cta || 'Explore JamSummit'}</span>
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-cfi-royal text-white">
+                  <ArrowRight className="h-4 w-4" />
+                </span>
+              </Link>
+
+              <Link
+                to="/register"
+                className="btn-touch inline-flex items-center justify-center rounded-full border border-white/35 bg-white/5 px-6 text-sm font-bold text-white backdrop-blur-sm transition hover:bg-white/15"
+              >
+                {copy.home_hero_secondary_cta || 'Find Your Campus'}
+              </Link>
+            </div>
+
+            <div className="mt-9 grid max-w-sm grid-cols-3 gap-4 border-t border-white/15 pt-5">
+              {heroStats.map((item) => (
+                <div key={item.label}>
+                  <p className="text-lg font-extrabold tracking-tight text-white sm:text-xl">
+                    {item.value}
+                  </p>
+                  <p className="mt-0.5 text-[10px] font-medium text-blue-200 sm:text-[11px]">
+                    {item.label}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 2. 4-Column Stats Strip with vertical hairline dividers */}
+      <section className="border-b border-slate-200 bg-white">
+        <div className="mx-auto grid max-w-7xl grid-cols-2 divide-y divide-slate-100 px-4 py-8 sm:px-6 md:grid-cols-4 md:divide-x md:divide-y-0 md:py-10 lg:px-8">
+          {stats.map((stat) => (
+            <div key={stat.label} className="px-2 py-4 text-left first:md:pl-0 md:px-7 md:py-2">
+              <div className="text-2xl font-extrabold tracking-tight text-cfi-blue sm:text-3xl">
+                {stat.value}
+              </div>
+              <div className="mt-1 text-xs font-medium text-slate-500">{stat.label}</div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 3. Split Feature Band ("Who We Are") */}
+      <section className="bg-white py-16 sm:py-20">
+        <div className="mx-auto grid max-w-7xl gap-10 px-4 sm:px-6 md:grid-cols-12 md:items-center lg:px-8">
+          <div className="md:col-span-5">
+            <div className="cfi-blue-card-gradient cfi-ring-pattern flex aspect-square items-center justify-center overflow-hidden rounded-3xl shadow-xl shadow-blue-900/15">
+              {copy.home_about_image_url ? (
+                <img
+                  src={copy.home_about_image_url}
+                  alt="About Christian Fellowship International"
+                  loading="lazy"
+                  className="relative z-10 h-full w-full object-cover"
+                />
+              ) : (
+                <img
+                  src={jamsummitLogo}
+                  alt="JAM Summit emblem"
+                  className="relative z-10 h-44 w-44 object-contain p-4 sm:h-56 sm:w-56"
+                />
+              )}
+            </div>
+          </div>
+
+          <div className="md:col-span-7">
+            <p className="text-xs font-bold uppercase tracking-widest text-cfi-blue">Who We Are</p>
+            <h2 className="mt-2 text-3xl font-extrabold leading-tight tracking-tight text-cfi-navy sm:text-4xl">
+              Nigeria&apos;s Foremost{' '}
+              <span className="font-serif-italic font-semibold text-cfi-navy">
+                Campus Fellowship.
+              </span>
+            </h2>
+            <p className="mt-4 text-sm leading-relaxed text-slate-600 sm:text-base">
+              {copy.home_about_body || copy.about_history}
+            </p>
+
+            <div className="mt-6 grid gap-4 sm:grid-cols-2">
+              <div className="rounded-2xl border border-cfi-border bg-cfi-mist p-5">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-cfi-blue">
+                  Our Vision
+                </h3>
+                <p className="mt-2 text-xs leading-relaxed text-slate-600">{copy.about_vision}</p>
+              </div>
+              <div className="rounded-2xl border border-cfi-border bg-cfi-mist p-5">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-cfi-blue">
+                  Our Mission
+                </h3>
+                <p className="mt-2 text-xs leading-relaxed text-slate-600">{copy.about_mission}</p>
+              </div>
+            </div>
+
+            <Link
+              to="/about"
+              className="btn-touch mt-7 inline-flex items-center gap-2 rounded-full bg-cfi-navy px-6 text-sm font-bold text-white transition hover:bg-cfi-blue"
+            >
+              More About Us
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* 4. Events Band ("Come Experience in person") */}
+      <section className="bg-white pb-16 sm:pb-20">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <h2 className="text-3xl font-extrabold tracking-tight text-cfi-navy sm:text-4xl">
+            Come Experience{' '}
+            <span className="font-serif-italic font-semibold text-cfi-blue">in person</span>
+          </h2>
+
+          <div className="mt-8 grid gap-6 md:grid-cols-[1.38fr_1fr]">
+            <Link
+              to="/jamsummit"
+              className="cfi-blue-card-gradient cfi-ring-corner group flex min-h-[260px] flex-col justify-between rounded-3xl p-8 text-white shadow-lg transition hover:opacity-95"
+            >
+              <div className="relative z-10">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-blue-100">
+                  Flagship Gathering
+                </span>
+                <h3 className="mt-5 text-3xl font-extrabold tracking-tight">
+                  {settings.event_name}
+                </h3>
+                <p className="mt-2 max-w-md text-sm leading-relaxed text-blue-100">
+                  {settings.jamsummit_hero_subtitle}
+                </p>
+              </div>
+              <span className="btn-touch relative z-10 mt-8 inline-flex w-fit items-center gap-2 rounded-full bg-white px-6 text-xs font-bold text-cfi-navy">
+                Register for Summit
+                <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
+              </span>
+            </Link>
+
+            <Link
+              to="/register"
+              className="group flex min-h-[260px] flex-col justify-between rounded-3xl border border-cfi-border bg-cfi-mist p-8 text-cfi-navy transition hover:border-cfi-blue/40 hover:shadow-md"
+            >
+              <div>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-100 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-cfi-blue">
+                  International Conference
+                </span>
+                <h3 className="mt-5 text-2xl font-extrabold sm:text-3xl">IPC 2027</h3>
+                <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                  Join delegates, alumni, and campus ministers across chapters for worship,
+                  leadership labs, and fellowship.
+                </p>
+              </div>
+              <span className="btn-touch mt-8 inline-flex w-fit items-center gap-2 rounded-full bg-cfi-royal px-6 text-xs font-bold text-white">
+                Register for IPC 2027
+                <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
+              </span>
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* 5. Dark 4-Column Core Competence Band (inspired by cfireal.org, in CFI navy) */}
+      <section className="bg-cfi-navy-deep py-16 text-white sm:py-20">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="max-w-2xl">
+            <p className="text-xs font-bold uppercase tracking-widest text-blue-300">
+              The Things That Come Naturally to Us
+            </p>
+            <h2 className="mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl">
+              Our Core Competence.
+            </h2>
+          </div>
+
+          <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              {
+                num: '01',
+                title: 'Ministry Excellence',
+                desc: 'Raising vibrant campus fellowships anchored in Scripture, prayer, and worship.',
+              },
+              {
+                num: '02',
+                title: 'Leadership Development',
+                desc: 'Deliberate mentoring that equips students to lead with integrity on and off campus.',
+              },
+              {
+                num: '03',
+                title: 'Youth Development',
+                desc: 'Training young people sound in spirit, soul, and body to excel in their chosen fields.',
+              },
+              {
+                num: '04',
+                title: 'National Transformation',
+                desc: 'Sending graduates into business, politics, arts, and professions to enforce Kingdom impact.',
+              },
+            ].map((item, idx) => (
+              <div
+                key={item.num}
+                data-reveal=""
+                data-reveal-delay={String((idx % 4) + 1)}
+                className="rounded-2xl border border-white/10 bg-white/5 p-6 backdrop-blur-xs transition hover:border-blue-400/40 hover:bg-white/10"
+              >
+                <span className="text-xs font-extrabold tracking-widest text-blue-300">
+                  {item.num}
+                </span>
+                <h3 className="mt-3 text-lg font-extrabold text-white">{item.title}</h3>
+                <p className="mt-2 text-xs leading-relaxed text-blue-100/85">{item.desc}</p>
+              </div>
+            ))}
+          </div>
+
+          <p className="mt-8 text-xs font-semibold italic text-blue-200">
+            &ldquo;We graduate from school, but we don&apos;t graduate from CFi.&rdquo;
+          </p>
+        </div>
+      </section>
+
+      {/* 6. Community Strip ("Stay Connected With @cfireal") */}
+      <section className="bg-cfi-mist py-16 sm:py-20">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-widest text-cfi-blue">
+                Community &amp; Media
+              </p>
+              <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-cfi-navy sm:text-3xl">
+                Stay Connected With @cfireal
+              </h2>
+            </div>
+            <Link
+              to="/media"
+              className="btn-touch inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-5 text-xs font-bold text-cfi-navy transition hover:border-cfi-blue hover:text-cfi-blue"
+            >
+              Open Media Gallery
+            </Link>
+          </div>
+
+          <div className="mt-8 grid gap-5 md:grid-cols-3">
+            {channels.map((ch, idx) => {
+              const Icon = ch.icon;
+              return (
+                <article
+                  key={ch.title}
+                  data-reveal=""
+                  data-reveal-delay={String(idx + 1)}
+                  className="rounded-2xl border border-cfi-border bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+                >
+                  <div
+                    className={`flex h-11 w-11 items-center justify-center rounded-xl ${
+                      ch.solid ? 'bg-cfi-royal text-white' : 'bg-cfi-ice text-cfi-blue'
+                    }`}
+                  >
+                    <Icon className="h-5 w-5" />
+                  </div>
+                  <h3 className="mt-5 text-base font-extrabold text-cfi-navy">{ch.title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-600">{ch.text}</p>
+                  <a
+                    href={ch.href}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-link mt-4 inline-flex items-center gap-1 text-xs font-bold text-cfi-blue hover:underline"
+                  >
+                    {ch.linkLabel}
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </a>
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* 7. Freshers & Graduates Connect Hook + Blue CTA Banner */}
+      <section className="px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
+        <div className="mx-auto mb-6 flex max-w-7xl flex-col items-start justify-between gap-4 rounded-3xl border border-cfi-border bg-white p-6 shadow-sm sm:flex-row sm:items-center sm:p-8">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-widest text-cfi-blue">
+              Freshers &amp; Graduates Connect
+            </p>
+            <h3 className="mt-1 text-xl font-extrabold text-cfi-navy sm:text-2xl">
+              Just got admission — or graduating soon?
+            </h3>
+            <p className="mt-1 max-w-2xl text-sm text-slate-600">
+              We love to share in your joy and connect you with a CFi chapter near you across 62+
+              tertiary institutions, or welcome you into our alumni family.
+            </p>
+          </div>
+          <Link
+            to="/register"
+            className="btn-touch inline-flex shrink-0 items-center justify-center rounded-full bg-cfi-navy px-6 text-sm font-bold text-white transition hover:bg-cfi-blue"
+          >
+            Connect With Us
+          </Link>
+        </div>
+
+        <div className="cfi-banner-gradient mx-auto flex max-w-7xl flex-col items-start justify-between gap-6 rounded-3xl px-6 py-10 text-white sm:flex-row sm:items-center sm:px-12 sm:py-12">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-widest text-blue-200">
+              {settings.event_name}
+            </p>
+            <h2 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">
+              Ready to Be Part of What God is Doing on Campus?
+            </h2>
+          </div>
+          <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+            <Link
+              to="/register"
+              className="btn-touch inline-flex items-center justify-center rounded-full bg-white px-6 text-sm font-bold text-cfi-navy transition hover:bg-blue-50"
+            >
+              Register Now
+            </Link>
+            <Link
+              to="/jamsummit"
+              className="btn-touch inline-flex items-center justify-center rounded-full border border-white/30 px-6 text-sm font-bold text-white transition hover:bg-white/10"
+            >
+              Explore JamSummit
+            </Link>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}

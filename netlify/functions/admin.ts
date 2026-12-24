@@ -1,0 +1,451 @@
+import type { Handler } from '@netlify/functions';
+import { getDb, isDatabaseConfigured } from './lib/db';
+import { handleOptions, isAdminAuthorized, json, parseJsonBody } from './lib/http';
+import { cleanText } from './lib/validation';
+
+/**
+ * Protected router for all /api/admin/* endpoints.
+ * Requires `Authorization: Bearer <ADMIN_API_TOKEN>` or `X-Admin-Token: <ADMIN_API_TOKEN>`.
+ * Every content/settings write bumps `config_version` so clients refresh stale data.
+ */
+export const handler: Handler = async (event) => {
+  if (event.httpMethod === 'OPTIONS') return handleOptions();
+
+  if (!isAdminAuthorized(event)) {
+    return json(401, { error: 'Unauthorized. Provide a valid admin token.' });
+  }
+
+  if (!isDatabaseConfigured()) {
+    return json(503, { error: 'Database not configured.' });
+  }
+
+  const subPath = event.path
+    .replace(/^\/\.netlify\/functions\/admin/, '')
+    .replace(/^\/api\/admin/, '')
+    .replace(/\/+$/, '');
+
+  try {
+    const db = getDb();
+
+    if (event.httpMethod === 'GET' && (subPath === '' || subPath === '/overview')) {
+      const [settingsRes, copyRes, merchRes, execRes, albumsRes, regRes, orderRes, batchRes] =
+        await Promise.all([
+          db.execute('SELECT * FROM site_settings WHERE id = 1'),
+          db.execute('SELECT copy_key, content FROM page_copy'),
+          db.execute('SELECT * FROM merch_items ORDER BY sort_order ASC, id ASC'),
+          db.execute('SELECT * FROM executives ORDER BY sort_order ASC, id ASC'),
+          db.execute('SELECT * FROM media_albums ORDER BY sort_order ASC, id ASC'),
+          db.execute(
+            `SELECT id, full_name, whatsapp_number, email, category, sector, chapter, gender, level,
+                    medical_issues, delegate_count, proof_of_payment_url, proof_of_payment_name,
+                    status_or_level, session_preference, created_at
+             FROM registrations ORDER BY id DESC`,
+          ),
+          db.execute(
+            'SELECT id, order_code, buyer_name, buyer_phone, buyer_email, total_ngn, payment_method, status, created_at FROM preorder_orders ORDER BY id DESC LIMIT 250',
+          ),
+          // Only PAID, READY, and PICKED UP orders count in the printer batch summary
+          db.execute(`
+            SELECT poi.item_name, poi.size, poi.color, SUM(poi.quantity) AS total_quantity
+            FROM preorder_order_items poi
+            INNER JOIN preorder_orders po ON po.id = poi.order_id
+            WHERE po.status IN ('PAID', 'READY', 'PICKED UP')
+            GROUP BY poi.item_name, poi.size, poi.color
+            ORDER BY poi.item_name ASC, poi.size ASC
+          `),
+        ]);
+
+      return json(200, {
+        settings: settingsRes.rows[0] ?? null,
+        copy: Object.fromEntries(copyRes.rows.map((r) => [String(r.copy_key), String(r.content)])),
+        merch: merchRes.rows,
+        executives: execRes.rows,
+        albums: albumsRes.rows,
+        registrations: regRes.rows,
+        orders: orderRes.rows,
+        batchSummary: batchRes.rows,
+      });
+    }
+
+    if (event.httpMethod === 'PATCH' && subPath === '/settings') {
+      const body = parseJsonBody<Record<string, unknown>>(event);
+      if (!body) return json(400, { error: 'Invalid JSON body.' });
+
+      const allowedStringFields = [
+        'event_name',
+        'event_theme',
+        'event_subtitle',
+        'jamsummit_eyebrow',
+        'jamsummit_hero_title',
+        'jamsummit_hero_subtitle',
+        'jamsummit_hero_cta',
+        'jamsummit_hero_image_url',
+        'jamsummit_hero_video_url',
+        'event_date_wat',
+        'venue',
+        'service_times',
+        'preorder_cutoff_wat',
+        'pickup_location',
+        'pickup_window',
+        'whatsapp_group_url',
+        'merch_contact_whatsapp',
+        'contact_email',
+        'instagram_url',
+        'youtube_url',
+        'telegram_url',
+        'mixlr_url',
+      ];
+      const allowedBoolFields = ['registration_open', 'preorders_closed'];
+
+      const setClauses: string[] = [];
+      const args: Array<string | number> = [];
+
+      for (const field of allowedStringFields) {
+        if (field in body) {
+          setClauses.push(`${field} = ?`);
+          args.push(cleanText(body[field], 500));
+        }
+      }
+      for (const field of allowedBoolFields) {
+        if (field in body) {
+          setClauses.push(`${field} = ?`);
+          args.push(body[field] ? 1 : 0);
+        }
+      }
+
+      if (setClauses.length === 0) {
+        return json(400, { error: 'No valid settings fields provided.' });
+      }
+
+      setClauses.push('config_version = config_version + 1');
+      setClauses.push("updated_at = datetime('now')");
+
+      await db.execute({
+        sql: `UPDATE site_settings SET ${setClauses.join(', ')} WHERE id = 1`,
+        args,
+      });
+
+      const updated = await db.execute('SELECT * FROM site_settings WHERE id = 1');
+      return json(200, { settings: updated.rows[0] ?? null });
+    }
+
+    if (event.httpMethod === 'PUT' && subPath === '/copy') {
+      const body = parseJsonBody<{ entries?: Record<string, string> }>(event);
+      const entries = body?.entries;
+      if (!entries || typeof entries !== 'object') {
+        return json(400, { error: 'Provide an entries object of plain text copy keys.' });
+      }
+
+      for (const [key, value] of Object.entries(entries)) {
+        const cleanKey = cleanText(key, 80);
+        if (!cleanKey) continue;
+        const maxLen = cleanKey === 'home_hero_slides_json' ? 12000 : 2000;
+        await db.execute({
+          sql: `INSERT INTO page_copy (copy_key, content, updated_at)
+                VALUES (?, ?, datetime('now'))
+                ON CONFLICT(copy_key) DO UPDATE SET content = excluded.content, updated_at = datetime('now')`,
+          args: [cleanKey, cleanText(value, maxLen)],
+        });
+      }
+
+      await db.execute(
+        "UPDATE site_settings SET config_version = config_version + 1, updated_at = datetime('now') WHERE id = 1",
+      );
+      return json(200, { ok: true });
+    }
+
+    if (event.httpMethod === 'PATCH' && subPath === '/orders/status') {
+      const body = parseJsonBody<{ orderCode?: string; status?: string }>(event);
+      const allowed = new Set(['PENDING', 'PAID', 'READY', 'PICKED UP']);
+      if (!body?.orderCode || !body?.status || !allowed.has(body.status)) {
+        return json(400, { error: 'Provide a valid orderCode and status.' });
+      }
+      await db.execute({
+        sql: "UPDATE preorder_orders SET status = ?, updated_at = datetime('now') WHERE order_code = ?",
+        args: [body.status, body.orderCode.trim().toUpperCase()],
+      });
+      return json(200, { ok: true, orderCode: body.orderCode, status: body.status });
+    }
+
+    if (event.httpMethod === 'GET' && subPath === '/registrations') {
+      const res = await db.execute(
+        `SELECT id, full_name, whatsapp_number, email, category, sector, chapter, gender, level,
+                medical_issues, delegate_count, proof_of_payment_url, proof_of_payment_name,
+                status_or_level, session_preference, created_at
+         FROM registrations ORDER BY id DESC`,
+      );
+      return json(200, { registrations: res.rows });
+    }
+
+    if (event.httpMethod === 'POST' && subPath === '/merch') {
+      const b = parseJsonBody<Record<string, unknown>>(event);
+      if (!b?.name || !b?.price_ngn) return json(400, { error: 'Name and price are required.' });
+      const name = cleanText(b.name, 120);
+      const slug = cleanText(b.slug || name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), 100);
+      await db.execute({
+        sql: `INSERT INTO merch_items (slug, name, category, description, price_ngn, sizes_json, colors_json, image_url, expected_pickup_date, is_preorder, is_visible)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [
+          slug,
+          name,
+          cleanText(b.category || 'Shirts', 60),
+          cleanText(b.description || '', 500),
+          Math.max(0, Math.round(Number(b.price_ngn))),
+          JSON.stringify(Array.isArray(b.sizes) ? b.sizes : ['S', 'M', 'L', 'XL']),
+          JSON.stringify(Array.isArray(b.colors) ? b.colors : ['Navy', 'Royal Blue', 'White']),
+          cleanText(b.image_url || '', 500),
+          cleanText(b.expected_pickup_date || 'March 18, 2027', 80),
+          b.is_preorder === false ? 0 : 1,
+          b.is_visible === false ? 0 : 1,
+        ],
+      });
+      await db.execute(
+        "UPDATE site_settings SET config_version = config_version + 1, updated_at = datetime('now') WHERE id = 1",
+      );
+      return json(201, { ok: true });
+    }
+
+    if (event.httpMethod === 'PUT' && subPath === '/merch') {
+      const b = parseJsonBody<Record<string, unknown>>(event);
+      if (!b?.id || !b?.name || b?.price_ngn === undefined) {
+        return json(400, { error: 'id, name, and price_ngn are required.' });
+      }
+      await db.execute({
+        sql: `UPDATE merch_items
+              SET name = ?, category = ?, description = ?, price_ngn = ?, sizes_json = ?, colors_json = ?,
+                  image_url = ?, expected_pickup_date = ?, is_preorder = ?, is_visible = ?, updated_at = datetime('now')
+              WHERE id = ?`,
+        args: [
+          cleanText(b.name, 120),
+          cleanText(b.category || 'Shirts', 60),
+          cleanText(b.description || '', 500),
+          Math.max(0, Math.round(Number(b.price_ngn))),
+          JSON.stringify(Array.isArray(b.sizes) ? b.sizes : ['S', 'M', 'L', 'XL']),
+          JSON.stringify(Array.isArray(b.colors) ? b.colors : ['Navy', 'Royal Blue', 'White']),
+          cleanText(b.image_url || '', 500),
+          cleanText(b.expected_pickup_date || 'March 18, 2027', 80),
+          b.is_preorder === false ? 0 : 1,
+          b.is_visible === false ? 0 : 1,
+          Number(b.id),
+        ],
+      });
+      await db.execute(
+        "UPDATE site_settings SET config_version = config_version + 1, updated_at = datetime('now') WHERE id = 1",
+      );
+      return json(200, { ok: true });
+    }
+
+    if (event.httpMethod === 'DELETE' && subPath === '/merch') {
+      const b = parseJsonBody<{ id?: number }>(event);
+      if (!b?.id) return json(400, { error: 'id is required.' });
+      await db.execute({ sql: 'DELETE FROM merch_items WHERE id = ?', args: [Number(b.id)] });
+      await db.execute(
+        "UPDATE site_settings SET config_version = config_version + 1, updated_at = datetime('now') WHERE id = 1",
+      );
+      return json(200, { ok: true });
+    }
+
+    if (event.httpMethod === 'POST' && subPath === '/executives') {
+      const b = parseJsonBody<Record<string, unknown>>(event);
+      if (!b?.name || !b?.role) return json(400, { error: 'Name and role are required.' });
+      await db.execute({
+        sql: 'INSERT INTO executives (name, role, bio, photo_url, contact_url, sort_order, is_visible) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        args: [
+          cleanText(b.name, 120),
+          cleanText(b.role, 120),
+          cleanText(b.bio || '', 400),
+          cleanText(b.photo_url || '', 500),
+          cleanText(b.contact_url || '', 300),
+          Number(b.sort_order ?? 0),
+          b.is_visible === false ? 0 : 1,
+        ],
+      });
+      await db.execute(
+        "UPDATE site_settings SET config_version = config_version + 1, updated_at = datetime('now') WHERE id = 1",
+      );
+      return json(201, { ok: true });
+    }
+
+    if (event.httpMethod === 'PUT' && subPath === '/executives') {
+      const b = parseJsonBody<Record<string, unknown>>(event);
+      if (!b?.id || !b?.name || !b?.role) {
+        return json(400, { error: 'id, name, and role are required.' });
+      }
+      await db.execute({
+        sql: `UPDATE executives
+              SET name = ?, role = ?, bio = ?, photo_url = ?, contact_url = ?, sort_order = ?, is_visible = ?, updated_at = datetime('now')
+              WHERE id = ?`,
+        args: [
+          cleanText(b.name, 120),
+          cleanText(b.role, 120),
+          cleanText(b.bio || '', 400),
+          cleanText(b.photo_url || '', 500),
+          cleanText(b.contact_url || '', 300),
+          Number(b.sort_order ?? 0),
+          b.is_visible === false ? 0 : 1,
+          Number(b.id),
+        ],
+      });
+      await db.execute(
+        "UPDATE site_settings SET config_version = config_version + 1, updated_at = datetime('now') WHERE id = 1",
+      );
+      return json(200, { ok: true });
+    }
+
+    if (event.httpMethod === 'DELETE' && subPath === '/executives') {
+      const b = parseJsonBody<{ id?: number }>(event);
+      if (!b?.id) return json(400, { error: 'id is required.' });
+      await db.execute({ sql: 'DELETE FROM executives WHERE id = ?', args: [Number(b.id)] });
+      await db.execute(
+        "UPDATE site_settings SET config_version = config_version + 1, updated_at = datetime('now') WHERE id = 1",
+      );
+      return json(200, { ok: true });
+    }
+
+    if (event.httpMethod === 'POST' && subPath === '/albums') {
+      const b = parseJsonBody<Record<string, unknown>>(event);
+      if (!b?.title || !b?.category) return json(400, { error: 'Title and category are required.' });
+      const title = cleanText(b.title, 120);
+      const slug = cleanText(b.slug || title.toLowerCase().replace(/[^a-z0-9]+/g, '-'), 100);
+      await db.execute({
+        sql: 'INSERT INTO media_albums (slug, title, category, description, cover_url, is_visible, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        args: [
+          slug,
+          title,
+          cleanText(b.category, 60),
+          cleanText(b.description || '', 400),
+          cleanText(b.cover_url || '', 500),
+          b.is_visible === false ? 0 : 1,
+          Number(b.sort_order ?? 0),
+        ],
+      });
+      await db.execute(
+        "UPDATE site_settings SET config_version = config_version + 1, updated_at = datetime('now') WHERE id = 1",
+      );
+      return json(201, { ok: true });
+    }
+
+    if (event.httpMethod === 'PUT' && subPath === '/albums') {
+      const b = parseJsonBody<Record<string, unknown>>(event);
+      if (!b?.id || !b?.title || !b?.category) {
+        return json(400, { error: 'id, title, and category are required.' });
+      }
+      await db.execute({
+        sql: 'UPDATE media_albums SET title = ?, category = ?, description = ?, cover_url = ?, is_visible = ?, sort_order = ? WHERE id = ?',
+        args: [
+          cleanText(b.title, 120),
+          cleanText(b.category, 60),
+          cleanText(b.description || '', 400),
+          cleanText(b.cover_url || '', 500),
+          b.is_visible === false ? 0 : 1,
+          Number(b.sort_order ?? 0),
+          Number(b.id),
+        ],
+      });
+      await db.execute(
+        "UPDATE site_settings SET config_version = config_version + 1, updated_at = datetime('now') WHERE id = 1",
+      );
+      return json(200, { ok: true });
+    }
+
+    if (event.httpMethod === 'DELETE' && subPath === '/albums') {
+      const b = parseJsonBody<{ id?: number }>(event);
+      if (!b?.id) return json(400, { error: 'id is required.' });
+      await db.execute({ sql: 'DELETE FROM media_albums WHERE id = ?', args: [Number(b.id)] });
+      await db.execute(
+        "UPDATE site_settings SET config_version = config_version + 1, updated_at = datetime('now') WHERE id = 1",
+      );
+      return json(200, { ok: true });
+    }
+
+    if (event.httpMethod === 'POST' && subPath === '/media-items') {
+      const b = parseJsonBody<Record<string, unknown>>(event);
+      if (!b?.album_id || !b?.full_url) {
+        return json(400, { error: 'album_id and full_url are required.' });
+      }
+      const mediaType = b.media_type === 'video' ? 'video' : 'image';
+      const mimeType = cleanText(b.mime_type || '', 80).toLowerCase();
+      const fileSize = Math.max(0, Math.round(Number(b.file_size_bytes ?? 0)));
+
+      // Enforce upload type and size limits server-side
+      if (mediaType === 'video') {
+        if (mimeType && !['video/mp4', 'video/webm'].includes(mimeType)) {
+          return json(400, { error: 'Only MP4 and WebM video formats are supported.' });
+        }
+        if (fileSize > 100 * 1024 * 1024) {
+          return json(400, { error: 'Video files must be 100 MB or smaller.' });
+        }
+      } else {
+        if (mimeType && !mimeType.startsWith('image/')) {
+          return json(400, { error: 'Only image MIME types are allowed for photos.' });
+        }
+        if (fileSize > 10 * 1024 * 1024) {
+          return json(400, { error: 'Images must be 10 MB or smaller before compression.' });
+        }
+      }
+
+      const fullUrl = cleanText(b.full_url, 1000);
+      const thumbnailUrl = cleanText(b.thumbnail_url || b.poster_url || fullUrl, 1000);
+      const posterUrl = cleanText(b.poster_url || '', 1000);
+
+      await db.execute({
+        sql: `INSERT INTO media_items
+              (album_id, title, media_type, thumbnail_url, full_url, poster_url, r2_key, mime_type, duration_seconds, file_size_bytes, sort_order)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [
+          Number(b.album_id),
+          cleanText(b.title || '', 140),
+          mediaType,
+          thumbnailUrl,
+          fullUrl,
+          posterUrl,
+          cleanText(b.r2_key || '', 260),
+          mimeType,
+          Math.max(0, Math.round(Number(b.duration_seconds ?? 0))),
+          fileSize,
+          Number(b.sort_order ?? 0),
+        ],
+      });
+      await db.execute(
+        "UPDATE site_settings SET config_version = config_version + 1, updated_at = datetime('now') WHERE id = 1",
+      );
+      return json(201, { ok: true });
+    }
+
+    if (event.httpMethod === 'PUT' && subPath === '/media-items') {
+      const b = parseJsonBody<Record<string, unknown>>(event);
+      if (!b?.id) return json(400, { error: 'id is required.' });
+      await db.execute({
+        sql: `UPDATE media_items
+              SET title = ?, poster_url = ?, thumbnail_url = ?, sort_order = ?
+              WHERE id = ?`,
+        args: [
+          cleanText(b.title || '', 140),
+          cleanText(b.poster_url || '', 1000),
+          cleanText(b.thumbnail_url || '', 1000),
+          Number(b.sort_order ?? 0),
+          Number(b.id),
+        ],
+      });
+      await db.execute(
+        "UPDATE site_settings SET config_version = config_version + 1, updated_at = datetime('now') WHERE id = 1",
+      );
+      return json(200, { ok: true });
+    }
+
+    if (event.httpMethod === 'DELETE' && subPath === '/media-items') {
+      const b = parseJsonBody<{ id?: number }>(event);
+      if (!b?.id) return json(400, { error: 'id is required.' });
+      await db.execute({ sql: 'DELETE FROM media_items WHERE id = ?', args: [Number(b.id)] });
+      await db.execute(
+        "UPDATE site_settings SET config_version = config_version + 1, updated_at = datetime('now') WHERE id = 1",
+      );
+      return json(200, { ok: true });
+    }
+
+    return json(404, { error: `Unknown admin route: ${event.httpMethod} ${subPath || '/'}` });
+  } catch (error) {
+    console.error('admin error:', error);
+    return json(500, { error: 'Admin request failed.' });
+  }
+};

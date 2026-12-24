@@ -1,0 +1,32 @@
+# Dependencies & build output
+node_modules
+dist
+dist-ssr
+.netlify
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+
+# Logs & OS junk
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Editor directories
+.vscode/*
+!.vscode/extensions.json
+.idea
+
+# Markdown docs & local agent configs (keep only root README.md)
+.agents/
+*.md
+*.MD
+*.Md
+*.mD
+!/README.md
+
+# Local build artifacts
+*.tsbuildinfo
