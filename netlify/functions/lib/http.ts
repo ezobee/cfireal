@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import type { HandlerEvent, HandlerResponse } from '@netlify/functions';
 
 const JSON_HEADERS = {
@@ -32,6 +33,13 @@ export function parseJsonBody<T>(event: HandlerEvent): T | null {
   }
 }
 
+function safeEqual(a: string, b: string): boolean {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
 export function isAdminAuthorized(event: HandlerEvent): boolean {
   const configuredToken = process.env.ADMIN_API_TOKEN;
   if (!configuredToken) return false;
@@ -40,5 +48,8 @@ export function isAdminAuthorized(event: HandlerEvent): boolean {
   const xAdminToken = event.headers['x-admin-token'] || event.headers['X-Admin-Token'];
   const bearer = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
 
-  return bearer === configuredToken || xAdminToken === configuredToken;
+  return (
+    (bearer.length > 0 && safeEqual(bearer, configuredToken)) ||
+    (typeof xAdminToken === 'string' && xAdminToken.length > 0 && safeEqual(xAdminToken, configuredToken))
+  );
 }

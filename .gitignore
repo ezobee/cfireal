@@ -30,3 +30,4 @@ Thumbs.db
 
 # Local build artifacts
 *.tsbuildinfo
+'n# Local database SQL files'ndb/*.sql

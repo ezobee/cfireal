@@ -14,18 +14,25 @@ export default function App() {
   return (
     <SiteProvider>
       <BrowserRouter>
-        <Layout>
-          <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/about" element={<AboutPage />} />
-            <Route path="/jamsummit" element={<JamSummitPage />} />
-            <Route path="/merch" element={<MerchPage />} />
-            <Route path="/media" element={<MediaPage />} />
-            <Route path="/executives" element={<ExecutivesPage />} />
-            <Route path="/register" element={<RegisterPage />} />
-            <Route path="/admin" element={<AdminPage />} />
-          </Routes>
-        </Layout>
+        <Routes>
+          <Route path="/admin" element={<AdminPage />} />
+          <Route
+            path="*"
+            element={
+              <Layout>
+                <Routes>
+                  <Route path="/" element={<HomePage />} />
+                  <Route path="/about" element={<AboutPage />} />
+                  <Route path="/jamsummit" element={<JamSummitPage />} />
+                  <Route path="/merch" element={<MerchPage />} />
+                  <Route path="/media" element={<MediaPage />} />
+                  <Route path="/executives" element={<ExecutivesPage />} />
+                  <Route path="/register" element={<RegisterPage />} />
+                </Routes>
+              </Layout>
+            }
+          />
+        </Routes>
       </BrowserRouter>
     </SiteProvider>
   );

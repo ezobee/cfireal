@@ -1,8 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
+  ArrowLeft,
   Download,
-  Lock,
+  LogOut,
   Pencil,
   Plus,
   RefreshCw,
@@ -21,6 +23,7 @@ import { formatNgn } from '../lib/format';
 import { ImageField } from '../components/ImageField';
 import { AdminMediaFoldersTab } from '../components/AdminMediaFoldersTab';
 import { AdminHeroSlidesEditor } from '../components/AdminHeroSlidesEditor';
+import { AdminLoginScreen } from '../components/AdminLoginScreen';
 import type {
   BatchSummaryRow,
   Executive,
@@ -82,8 +85,11 @@ export function AdminPage() {
     applyLocalAlbums,
   } = useSite();
 
+  const ADMIN_SESSION_KEY = 'cfi_admin_token';
   const [token, setToken] = useState('');
   const [connected, setConnected] = useState(false);
+  const [isCheckingSession, setIsCheckingSession] = useState(true);
+  const [authError, setAuthError] = useState('');
   const [activeTab, setActiveTab] = useState<AdminTab>('Pages & Copy');
   const [statusMessage, setStatusMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -114,33 +120,88 @@ export function AdminPage() {
     );
   }, [orders, orderSearch]);
 
-  const handleConnect = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!token.trim()) return;
-    setIsLoading(true);
-    setStatusMessage('');
+  const authenticate = useCallback(
+    async (candidateToken: string, silent = false) => {
+      const cleaned = candidateToken.trim();
+      if (!cleaned) {
+        setIsCheckingSession(false);
+        return;
+      }
+      setIsLoading(true);
+      if (!silent) setAuthError('');
+      setStatusMessage('');
 
+      try {
+        const overview = await fetchAdminOverview(cleaned);
+        setToken(cleaned);
+        setConnected(true);
+        setAuthError('');
+        try {
+          sessionStorage.setItem(ADMIN_SESSION_KEY, cleaned);
+        } catch {
+          // Ignore sessionStorage restrictions
+        }
+        if (overview.settings) setSettingsDraft(overview.settings);
+        if (overview.copy) setCopyDraft(overview.copy);
+        setOrders(overview.orders ?? []);
+        setBatchSummary(overview.batchSummary ?? []);
+        setRegistrations(overview.registrations ?? []);
+        setStatusMessage(
+          `Connected. Active config_version: ${overview.settings?.config_version ?? data.configVersion}`,
+        );
+      } catch (err) {
+        setConnected(false);
+        setToken('');
+        try {
+          sessionStorage.removeItem(ADMIN_SESSION_KEY);
+        } catch {
+          // Ignore sessionStorage restrictions
+        }
+        if (!silent) {
+          const raw = err instanceof Error ? err.message : 'Unable to sign in.';
+          if (/Failed to fetch|NetworkError|Unexpected token/i.test(raw)) {
+            setAuthError(
+              'Could not reach /api/admin/overview. Locally, run `npx netlify-cli dev` with ADMIN_API_TOKEN set in .env.',
+            );
+          } else {
+            setAuthError(raw);
+          }
+        }
+      } finally {
+        setIsLoading(false);
+        setIsCheckingSession(false);
+      }
+    },
+    [data.configVersion],
+  );
+
+  useEffect(() => {
+    let saved = '';
     try {
-      const overview = await fetchAdminOverview(token.trim());
-      setConnected(true);
-      if (overview.settings) setSettingsDraft(overview.settings);
-      if (overview.copy) setCopyDraft(overview.copy);
-      setOrders(overview.orders ?? []);
-      setBatchSummary(overview.batchSummary ?? []);
-      setRegistrations(overview.registrations ?? []);
-      setStatusMessage(
-        `Connected. Active config_version: ${overview.settings?.config_version ?? data.configVersion}`,
-      );
-    } catch (err) {
-      setConnected(false);
-      setStatusMessage(
-        err instanceof Error
-          ? `${err.message} (Local preview edits still work.)`
-          : 'Unable to authenticate.',
-      );
-    } finally {
-      setIsLoading(false);
+      saved = sessionStorage.getItem(ADMIN_SESSION_KEY) ?? '';
+    } catch {
+      saved = '';
     }
+    if (saved) {
+      void authenticate(saved, true);
+    } else {
+      setIsCheckingSession(false);
+    }
+  }, [authenticate]);
+
+  const handleSignOut = () => {
+    try {
+      sessionStorage.removeItem(ADMIN_SESSION_KEY);
+    } catch {
+      // Ignore sessionStorage restrictions
+    }
+    setConnected(false);
+    setToken('');
+    setOrders([]);
+    setBatchSummary([]);
+    setRegistrations([]);
+    setStatusMessage('');
+    setAuthError('');
   };
 
   const persistSettings = async (patch: Partial<SiteSettings>, confirmPrompt?: string) => {
@@ -339,10 +400,31 @@ export function AdminPage() {
     ['PAID', 'READY', 'PICKED UP'].includes(o.status),
   ).length;
 
+  if (isCheckingSession) {
+    return (
+      <div className="cfi-hero-gradient cfi-ring-pattern flex min-h-screen items-center justify-center px-4 text-white">
+        <div className="relative z-10 flex flex-col items-center gap-3 text-center">
+          <RefreshCw className="h-7 w-7 animate-spin text-blue-200" />
+          <p className="text-sm font-semibold text-blue-100">Verifying admin session...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!connected) {
+    return (
+      <AdminLoginScreen
+        onLogin={(candidate) => authenticate(candidate, false)}
+        isLoading={isLoading}
+        error={authError}
+      />
+    );
+  }
+
   return (
-    <div className="min-h-[75vh] bg-cfi-mist py-6 sm:py-10">
+    <div className="min-h-screen bg-cfi-mist py-6 sm:py-10">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        {/* Unified Hero / Control Panel Card matching nacossdu.com.ng/admin.html (CFI palette & fonts) */}
+        {/* Unified Hero / Control Panel Card */}
         <section className="rounded-2xl border border-cfi-border bg-white p-5 shadow-sm sm:p-7">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
             <div>
@@ -352,6 +434,9 @@ export function AdminPage() {
                 </span>
                 <span className="rounded-full border border-slate-200 bg-cfi-mist px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
                   config_version: {data.configVersion}
+                </span>
+                <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                  Signed In
                 </span>
                 {isUsingFallback && (
                   <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
@@ -372,29 +457,35 @@ export function AdminPage() {
                 className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-cfi-navy transition hover:border-cfi-blue disabled:opacity-50"
               >
                 <Download className="h-3.5 w-3.5" />
-                Export Registrations CSV
+                Export CSV
               </button>
 
-              <form onSubmit={handleConnect} className="flex items-center gap-2">
-                <div className="relative flex-1 sm:w-48">
-                  <Lock className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                  <input
-                    type="password"
-                    value={token}
-                    onChange={(e) => setToken(e.target.value)}
-                    placeholder="ADMIN_API_TOKEN"
-                    className="min-h-11 w-full rounded-xl border border-slate-300 bg-white pl-9 pr-3 text-xs font-medium focus:border-cfi-blue focus:outline-none"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  disabled={isLoading}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-cfi-navy px-4 text-xs font-bold text-white hover:bg-cfi-blue"
-                >
-                  <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-                  Connect
-                </button>
-              </form>
+              <button
+                type="button"
+                onClick={() => void authenticate(token, false)}
+                disabled={isLoading}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-cfi-navy transition hover:border-cfi-blue disabled:opacity-50"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+                Refresh
+              </button>
+
+              <Link
+                to="/"
+                className="btn-touch inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-cfi-navy transition hover:border-cfi-blue"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                View Site
+              </Link>
+
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-cfi-navy px-4 text-xs font-bold text-white transition hover:bg-red-600"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Sign Out
+              </button>
             </div>
           </div>
 
