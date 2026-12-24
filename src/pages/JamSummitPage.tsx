@@ -38,6 +38,7 @@ export function JamSummitPage() {
   const { data } = useSite();
   const { settings, copy, executives } = data;
   const [isMuted, setIsMuted] = useState(true);
+  const [scheduleFilter, setScheduleFilter] = useState<string>('ALL');
   const [lightboxSlide, setLightboxSlide] = useState<(typeof COD_SLIDES)[number] | null>(null);
 
   const isPreorderClosed =
@@ -334,8 +335,37 @@ export function JamSummitPage() {
             </span>
           </div>
 
-          <div className="mt-10 divide-y divide-slate-200 border-y border-slate-200">
-            {schedule.map((row) => (
+          <div className="mt-8 flex flex-wrap gap-5 border-b border-slate-200" role="tablist" aria-label="Filter schedule by day">
+            {[
+              { id: 'ALL', label: 'All Days' },
+              { id: 'DAY 01', label: 'Day 1' },
+              { id: 'DAY 02–05', label: 'Days 2–5' },
+              { id: 'FINALE', label: 'Finale' },
+            ].map((tab) => {
+              const active = scheduleFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setScheduleFilter(tab.id)}
+                  className={`inline-link min-h-11 border-b-2 pb-2.5 text-xs font-extrabold uppercase tracking-[0.14em] transition ${
+                    active
+                      ? 'border-cfi-blue text-cfi-blue'
+                      : 'border-transparent text-slate-500 hover:text-cfi-navy'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="divide-y divide-slate-200 border-b border-slate-200">
+            {schedule
+              .filter((row) => scheduleFilter === 'ALL' || row.day === scheduleFilter)
+              .map((row) => (
               <div
                 key={row.day}
                 className="flex flex-col gap-3 py-7 sm:flex-row sm:items-baseline sm:justify-between sm:gap-8 sm:py-8"

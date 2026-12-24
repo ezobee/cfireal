@@ -120,6 +120,8 @@ export function RegisterPage() {
   const [level, setLevel] = useState('');
   const [medicalIssues, setMedicalIssues] = useState('');
   const [delegateCount, setDelegateCount] = useState('');
+  const [bulkQuantity, setBulkQuantity] = useState('');
+  const [copiedBulkTotal, setCopiedBulkTotal] = useState(false);
   const [proofUrl, setProofUrl] = useState('');
   const [proofName, setProofName] = useState('');
   const [proofNote, setProofNote] = useState('');
@@ -437,18 +439,75 @@ export function RegisterPage() {
                       </div>
                     )}
 
-                    {category === 'BULK' && (
-                      <label className="block text-xs font-semibold text-slate-700">
-                        Number of Delegates &amp; Amount (optional)
-                        <input
-                          type="text"
-                          value={delegateCount}
-                          onChange={(e) => setDelegateCount(e.target.value)}
-                          placeholder="e.g. 200 delegates - ₦600,000"
-                          className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-cfi-mist px-4 text-sm text-slate-900 focus:border-cfi-blue focus:outline-none"
-                        />
-                      </label>
-                    )}
+                    {category === 'BULK' && (() => {
+                      const parsedCount = Math.max(0, Math.floor(Number(bulkQuantity) || 0));
+                      const totalNgn = parsedCount * 3000;
+                      const formattedTotal = `₦${totalNgn.toLocaleString('en-NG')}`;
+                      return (
+                        <div className="rounded-2xl border border-cfi-ice bg-cfi-mist p-4">
+                          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                            <label className="block flex-1 text-xs font-semibold text-slate-700">
+                              Number of Delegates (₦3,000 each)
+                              <input
+                                type="number"
+                                min={1}
+                                max={2000}
+                                value={bulkQuantity}
+                                onChange={(e) => {
+                                  const raw = e.target.value;
+                                  setBulkQuantity(raw);
+                                  const n = Math.max(0, Math.floor(Number(raw) || 0));
+                                  setDelegateCount(
+                                    n > 0
+                                      ? `${n} delegates - ₦${(n * 3000).toLocaleString('en-NG')}`
+                                      : '',
+                                  );
+                                }}
+                                placeholder="e.g. 50"
+                                className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm text-slate-900 tabular-nums focus:border-cfi-blue focus:outline-none"
+                              />
+                            </label>
+                            <div className="flex items-center justify-between gap-3 rounded-xl bg-white px-4 py-2.5 sm:min-w-[210px]">
+                              <div>
+                                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                                  Total Transfer
+                                </p>
+                                <p className="text-lg font-extrabold text-cfi-navy tabular-nums">
+                                  {formattedTotal}
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                disabled={totalNgn <= 0}
+                                onClick={async () => {
+                                  try {
+                                    await navigator.clipboard.writeText(String(totalNgn));
+                                    setCopiedBulkTotal(true);
+                                    window.setTimeout(() => setCopiedBulkTotal(false), 1800);
+                                  } catch {
+                                    setCopiedBulkTotal(false);
+                                  }
+                                }}
+                                className="inline-link inline-flex min-h-9 items-center gap-1 rounded-full bg-cfi-ice px-3 text-[11px] font-bold text-cfi-blue disabled:opacity-40"
+                              >
+                                {copiedBulkTotal ? (
+                                  <Check className="h-3 w-3" />
+                                ) : (
+                                  <Copy className="h-3 w-3" />
+                                )}
+                                {copiedBulkTotal ? 'Copied' : 'Copy'}
+                              </button>
+                            </div>
+                          </div>
+                          {parsedCount > 0 && (
+                            <p className="mt-2 text-[11px] font-medium text-slate-600 tabular-nums">
+                              {parsedCount} delegates × ₦3,000 = <strong>{formattedTotal}</strong>
+                              . Transfer this exact amount to GTB {ACCOUNT_NUMBER}.
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })()}
 
                     {category !== 'BULK' && (
                       <fieldset>

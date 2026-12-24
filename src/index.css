@@ -187,4 +187,28 @@
   .cfi-scroll-progress {
     display: none;
   }
+
+  .cfi-marquee-track {
+    animation: none !important;
+  }
+}
+
+/* Slim Announcement Marquee */
+@keyframes cfi-marquee {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.cfi-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: cfi-marquee 34s linear infinite;
+}
+
+.cfi-marquee:hover .cfi-marquee-track {
+  animation-play-state: paused;
 }

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
+  ChevronDown,
   Globe2,
   Play,
   Sparkles,
@@ -9,7 +10,28 @@ import {
 } from 'lucide-react';
 import { useSite } from '../context/SiteContext';
 import { resolveHomepageHeroSlides } from '../lib/heroSlides';
+import { AnnouncementMarquee } from '../components/AnnouncementMarquee';
 import jamsummitLogo from '../assets/jamsummit.png';
+import welcomePhoto from '../assets/hero/hero-4.jpg';
+
+const FIRST_TIME_FAQS = [
+  {
+    q: 'What should I wear?',
+    a: 'Come just as you are. Most students dress neatly and comfortably, whether casual campus wear or smart attire.',
+  },
+  {
+    q: 'Do I need to be a CGMi member?',
+    a: 'No. Christian Fellowship International welcomes students and young adults from every denomination.',
+  },
+  {
+    q: 'How do I find my campus chapter?',
+    a: 'Send a quick note through the registration page and our team will connect you with the CFi chapter closest to your school.',
+  },
+  {
+    q: 'Can I bring my friends along?',
+    a: 'Yes, always. Fellowship meetings and JAM Summit are open to your roommates, coursemates, and friends.',
+  },
+];
 
 export function HomePage() {
   const { data } = useSite();
@@ -17,6 +39,7 @@ export function HomePage() {
   const telegramUrl = settings.telegram_url || 'https://t.me/cfireal';
   const heroSlides = useMemo(() => resolveHomepageHeroSlides(copy), [copy]);
   const [activeSlide, setActiveSlide] = useState(0);
+  const [openVisitFaq, setOpenVisitFaq] = useState<number | null>(0);
   const safeSlideIndex = activeSlide < heroSlides.length ? activeSlide : 0;
 
   useEffect(() => {
@@ -194,6 +217,9 @@ export function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* Live announcement marquee ticker */}
+      <AnnouncementMarquee />
 
       {/* 2. 4-Column Stats Strip with vertical hairline dividers */}
       <section className="border-b border-slate-200/80 bg-white">
@@ -444,6 +470,71 @@ export function HomePage() {
                 </article>
               );
             })}
+          </div>
+        </div>
+      </section>
+
+      {/* 6b. First Time Here? Interactive FAQ Split */}
+      <section className="bg-white py-20 sm:py-24 lg:py-28">
+        <div className="mx-auto grid max-w-7xl gap-10 px-5 sm:px-8 lg:grid-cols-12 lg:items-center lg:gap-16 lg:px-10">
+          <div className="lg:col-span-5">
+            <div className="overflow-hidden rounded-[2rem] bg-cfi-navy shadow-lg shadow-blue-950/12">
+              <img
+                src={welcomePhoto}
+                alt="Smiling CFi member welcoming new students"
+                loading="lazy"
+                className="aspect-[4/5] w-full object-cover object-top"
+              />
+            </div>
+          </div>
+
+          <div className="lg:col-span-7">
+            <p className="inline-flex items-center gap-2.5 text-[11px] font-bold uppercase tracking-[0.18em] text-cfi-blue">
+              <span className="h-px w-5 bg-cfi-blue/50" aria-hidden="true" />
+              First Time Here?
+            </p>
+            <h2 className="mt-3 text-3xl font-extrabold leading-[1.12] tracking-[-0.025em] text-cfi-navy sm:text-[2.4rem]">
+              New to CFi{' '}
+              <span className="font-serif-italic font-semibold text-cfi-blue">on campus?</span>
+            </h2>
+            <p className="mt-4 max-w-xl text-[15px] leading-[1.7] text-slate-600">
+              Walking into a new fellowship can feel unfamiliar. Here are quick answers before your
+              first visit.
+            </p>
+
+            <div className="mt-8 divide-y divide-slate-200 border-y border-slate-200">
+              {FIRST_TIME_FAQS.map((item, idx) => {
+                const isOpen = openVisitFaq === idx;
+                return (
+                  <div key={item.q}>
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      onClick={() => setOpenVisitFaq(isOpen ? null : idx)}
+                      className="flex w-full items-center justify-between gap-4 py-5 text-left text-[15px] font-extrabold text-cfi-navy transition hover:text-cfi-blue"
+                    >
+                      <span>{item.q}</span>
+                      <ChevronDown
+                        className={`h-4 w-4 shrink-0 text-cfi-blue transition ${
+                          isOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+                    {isOpen && (
+                      <p className="pb-5 text-sm leading-[1.65] text-slate-600">{item.a}</p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <Link
+              to="/register"
+              className="btn-touch mt-8 inline-flex items-center gap-2.5 rounded-full bg-cfi-navy px-7 text-sm font-bold text-white transition hover:bg-cfi-blue"
+            >
+              Plan Your Visit
+              <ArrowRight className="h-4 w-4" />
+            </Link>
           </div>
         </div>
       </section>

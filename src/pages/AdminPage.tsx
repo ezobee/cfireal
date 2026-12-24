@@ -399,6 +399,7 @@ export function AdminPage() {
   const paidOrderCount = orders.filter((o) =>
     ['PAID', 'READY', 'PICKED UP'].includes(o.status),
   ).length;
+  const pendingOrderCount = orders.filter((o) => o.status === 'PENDING').length;
 
   if (isCheckingSession) {
     return (
@@ -515,14 +516,30 @@ export function AdminPage() {
                 {data.merch.length}
               </p>
             </div>
-            <div className="rounded-xl border border-cfi-border bg-white p-4">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                Media Folders
+            <button
+              type="button"
+              onClick={() => setActiveTab('Orders & Batching')}
+              className={`rounded-xl border p-4 text-left transition ${
+                pendingOrderCount > 0
+                  ? 'border-amber-300 bg-amber-50 hover:border-amber-400'
+                  : 'border-cfi-border bg-white hover:border-cfi-blue/40'
+              }`}
+            >
+              <p
+                className={`text-[11px] font-bold uppercase tracking-wider ${
+                  pendingOrderCount > 0 ? 'text-amber-700' : 'text-slate-500'
+                }`}
+              >
+                Pending Receipts
               </p>
-              <p className="mt-1.5 text-2xl font-extrabold tracking-tight text-cfi-navy">
-                {data.albums.length}
+              <p
+                className={`mt-1.5 text-2xl font-extrabold tracking-tight tabular-nums ${
+                  pendingOrderCount > 0 ? 'text-amber-900' : 'text-cfi-navy'
+                }`}
+              >
+                {pendingOrderCount}
               </p>
-            </div>
+            </button>
           </div>
         </section>
 
