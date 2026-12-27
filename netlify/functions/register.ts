@@ -1,6 +1,7 @@
 import type { Handler } from '@netlify/functions';
 import { ensureSchemaUpToDate, getDb, isDatabaseConfigured } from './lib/db';
 import { handleOptions, json, parseJsonBody } from './lib/http';
+import { uploadDataUrlIfR2Configured } from './lib/r2';
 import { cleanText, isValidEmail, normalizeEmail, normalizePhone } from './lib/validation';
 
 const ALLOWED_CATEGORIES = new Set(['UNDERGRADUATE', 'ALUMNI', 'NON-CFITE', 'BULK']);
@@ -61,7 +62,7 @@ export const handler: Handler = async (event) => {
   const medicalIssues = cleanText(body.medicalIssues, 500);
   const delegateCount = cleanText(body.delegateCount, 120);
   const proofOfPaymentName = cleanText(body.proofOfPaymentName, 180);
-  const proofOfPaymentUrl = sanitizeProofUrl(body.proofOfPaymentUrl);
+  let proofOfPaymentUrl = sanitizeProofUrl(body.proofOfPaymentUrl);
 
   const statusOrLevel =
     cleanText(body.statusOrLevel, 100) ||
@@ -138,6 +139,19 @@ export const handler: Handler = async (event) => {
       return json(409, {
         error: 'A registration with this WhatsApp number or email already exists.',
       });
+    }
+
+    if (proofOfPaymentUrl.startsWith('data:image/')) {
+      try {
+        const uploaded = await uploadDataUrlIfR2Configured(
+          proofOfPaymentUrl,
+          'receipts/registrations',
+          proofOfPaymentName || 'registration-receipt.webp',
+        );
+        proofOfPaymentUrl = uploaded.url;
+      } catch (r2Error) {
+        console.warn('R2 registration receipt upload failed, storing inline:', r2Error);
+      }
     }
 
     const insertRes = await db.execute({

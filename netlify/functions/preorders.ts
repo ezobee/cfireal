@@ -1,6 +1,7 @@
 import type { Handler } from '@netlify/functions';
 import { ensureSchemaUpToDate, getDb, isDatabaseConfigured } from './lib/db';
 import { handleOptions, json, parseJsonBody } from './lib/http';
+import { uploadDataUrlIfR2Configured } from './lib/r2';
 import {
   cleanText,
   formatOrderCode,
@@ -52,7 +53,7 @@ export const handler: Handler = async (event) => {
   const buyerEmail = cleanText(body.buyerEmail, 160);
   const paymentReference = cleanText(body.paymentReference, 120);
   const paymentReceiptName = cleanText(body.paymentReceiptName, 180);
-  const paymentReceiptUrl = sanitizeReceiptUrl(body.paymentReceiptUrl);
+  let paymentReceiptUrl = sanitizeReceiptUrl(body.paymentReceiptUrl);
   const items = Array.isArray(body.items) ? body.items : [];
 
   if (!buyerName || !buyerPhone || !buyerEmail) {
@@ -145,6 +146,19 @@ export const handler: Handler = async (event) => {
       (order_code, buyer_name, buyer_phone, buyer_phone_normalized, buyer_email, total_ngn,
        payment_method, payment_reference, payment_receipt_url, payment_receipt_name, status)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+
+    if (paymentReceiptUrl.startsWith('data:image/')) {
+      try {
+        const uploaded = await uploadDataUrlIfR2Configured(
+          paymentReceiptUrl,
+          'receipts/merch',
+          paymentReceiptName || 'merch-receipt.webp',
+        );
+        paymentReceiptUrl = uploaded.url;
+      } catch (r2Error) {
+        console.warn('R2 merch receipt upload failed, storing inline:', r2Error);
+      }
+    }
 
     let orderInsert;
     try {

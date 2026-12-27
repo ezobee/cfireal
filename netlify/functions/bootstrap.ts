@@ -1,5 +1,5 @@
 import type { Handler } from '@netlify/functions';
-import { getDb, isDatabaseConfigured } from './lib/db';
+import { ensureSchemaUpToDate, getDb, isDatabaseConfigured } from './lib/db';
 import { handleOptions, json } from './lib/http';
 
 export const handler: Handler = async (event) => {
@@ -14,6 +14,7 @@ export const handler: Handler = async (event) => {
 
   try {
     const db = getDb();
+    await ensureSchemaUpToDate(db);
 
     const [settingsRes, copyRes, merchRes, execsRes, albumsRes, itemsRes] = await Promise.all([
       db.execute('SELECT * FROM site_settings WHERE id = 1'),
@@ -52,7 +53,7 @@ export const handler: Handler = async (event) => {
       items: mediaItemsByAlbum.get(Number(album.id)) ?? [],
     }));
 
-    return json(200, {
+    const response = json(200, {
       configVersion: settings ? Number(settings.config_version) : 1,
       settings,
       copy,
@@ -60,6 +61,13 @@ export const handler: Handler = async (event) => {
       executives: execsRes.rows,
       albums,
     });
+    return {
+      ...response,
+      headers: {
+        ...response.headers,
+        'Cache-Control': 'no-store, no-cache, must-revalidate',
+      },
+    };
   } catch (error) {
     console.error('bootstrap error:', error);
     return json(500, { error: 'Failed to load site data.' });

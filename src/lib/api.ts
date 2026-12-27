@@ -129,12 +129,47 @@ export function updateOrderStatus(token: string, orderCode: string, status: stri
   });
 }
 
+export function uploadAdminImage(
+  token: string,
+  payload: { dataUrl: string; folder: string; filename: string },
+) {
+  return requestJson<{ ok: boolean; publicUrl: string; r2Key: string }>('/api/admin/upload', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function saveAdminMerch(
+  token: string,
+  method: 'POST' | 'PUT' | 'DELETE',
+  payload: Record<string, unknown>,
+) {
+  return requestJson<{ ok: boolean; id?: number }>('/api/admin/merch', {
+    method,
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function saveAdminExecutive(
+  token: string,
+  method: 'POST' | 'PUT' | 'DELETE',
+  payload: Record<string, unknown>,
+) {
+  return requestJson<{ ok: boolean; id?: number }>('/api/admin/executives', {
+    method,
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify(payload),
+  });
+}
+
 export function saveAdminAlbum(
   token: string,
   method: 'POST' | 'PUT' | 'DELETE',
   payload: Record<string, unknown>,
 ) {
-  return requestJson<{ ok: boolean }>('/api/admin/albums', {
+  return requestJson<{ ok: boolean; id?: number }>('/api/admin/albums', {
     method,
     headers: { Authorization: `Bearer ${token}` },
     body: JSON.stringify(payload),
@@ -146,7 +181,7 @@ export function saveAdminMediaItem(
   method: 'POST' | 'PUT' | 'DELETE',
   payload: Record<string, unknown>,
 ) {
-  return requestJson<{ ok: boolean }>('/api/admin/media-items', {
+  return requestJson<{ ok: boolean; id?: number }>('/api/admin/media-items', {
     method,
     headers: { Authorization: `Bearer ${token}` },
     body: JSON.stringify(payload),

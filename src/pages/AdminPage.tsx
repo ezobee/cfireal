@@ -16,6 +16,8 @@ import { useSite } from '../context/SiteContext';
 import {
   fetchAdminOverview,
   saveAdminCopy,
+  saveAdminExecutive,
+  saveAdminMerch,
   saveAdminSettings,
   updateOrderStatus,
 } from '../lib/api';
@@ -81,10 +83,9 @@ export function AdminPage() {
   const {
     data,
     isUsingFallback,
+    refresh,
     applyLocalSettings,
     applyLocalCopy,
-    applyLocalMerch,
-    applyLocalExecutives,
     applyLocalAlbums,
   } = useSite();
 
@@ -95,7 +96,14 @@ export function AdminPage() {
   const [authError, setAuthError] = useState('');
   const [activeTab, setActiveTab] = useState<AdminTab>('Pages & Copy');
   const [statusMessage, setStatusMessage] = useState('');
+  const [statusIsError, setStatusIsError] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+
+  const showStatus = (msg: string, isError = false) => {
+    setStatusMessage(msg);
+    setStatusIsError(isError);
+  };
 
   const [settingsDraft, setSettingsDraft] = useState<SiteSettings>(data.settings);
   const [copyDraft, setCopyDraft] = useState<Record<string, string>>(data.copy);
@@ -149,8 +157,10 @@ export function AdminPage() {
         setOrders(overview.orders ?? []);
         setBatchSummary(overview.batchSummary ?? []);
         setRegistrations(overview.registrations ?? []);
-        setStatusMessage(
-          `Connected. Active config_version: ${overview.settings?.config_version ?? data.configVersion}`,
+        // Sync SiteContext (merch, executives, albums, settings, copy) from Turso
+        await refresh();
+        showStatus(
+          `Connected to Turso. Active config_version: ${overview.settings?.config_version ?? data.configVersion}`,
         );
       } catch (err) {
         setConnected(false);
@@ -175,7 +185,7 @@ export function AdminPage() {
         setIsCheckingSession(false);
       }
     },
-    [data.configVersion],
+    [data.configVersion, refresh],
   );
 
   useEffect(() => {
@@ -209,44 +219,47 @@ export function AdminPage() {
 
   const persistSettings = async (patch: Partial<SiteSettings>, confirmPrompt?: string) => {
     if (confirmPrompt && !window.confirm(confirmPrompt)) return;
-    setSettingsDraft((prev) => ({ ...prev, ...patch }));
-    applyLocalSettings(patch);
+    if (!connected || !token.trim()) {
+      showStatus('Sign in with ADMIN_API_TOKEN before saving changes.', true);
+      return;
+    }
 
-    if (connected && token.trim()) {
-      try {
-        const res = await saveAdminSettings(token.trim(), patch);
-        if (res.settings) setSettingsDraft(res.settings);
-        setStatusMessage(
-          `Saved to Turso. config_version bumped to ${res.settings?.config_version ?? 'latest'}.`,
-        );
-      } catch (err) {
-        setStatusMessage(err instanceof Error ? err.message : 'Failed to save settings.');
-      }
-    } else {
-      setStatusMessage(
-        `Saved in local preview (config_version ${data.configVersion + 1}). Connect ADMIN_API_TOKEN to persist to Turso.`,
+    setIsSaving(true);
+    try {
+      const res = await saveAdminSettings(token.trim(), patch);
+      if (res.settings) setSettingsDraft(res.settings);
+      applyLocalSettings(res.settings ?? patch);
+      await refresh();
+      showStatus(
+        `Saved to Turso. config_version bumped to ${res.settings?.config_version ?? 'latest'}.`,
       );
+    } catch (err) {
+      showStatus(err instanceof Error ? err.message : 'Failed to save settings.', true);
+    } finally {
+      setIsSaving(false);
     }
   };
 
   const persistCopyAndHeroImages = async () => {
-    applyLocalCopy(copyDraft);
-    applyLocalSettings({ jamsummit_hero_image_url: settingsDraft.jamsummit_hero_image_url });
+    if (!connected || !token.trim()) {
+      showStatus('Sign in with ADMIN_API_TOKEN before saving changes.', true);
+      return;
+    }
 
-    if (connected && token.trim()) {
-      try {
-        await Promise.all([
-          saveAdminCopy(token.trim(), copyDraft),
-          saveAdminSettings(token.trim(), {
-            jamsummit_hero_image_url: settingsDraft.jamsummit_hero_image_url,
-          }),
-        ]);
-        setStatusMessage('Pages, copy, and section images saved to Turso (config_version bumped).');
-      } catch (err) {
-        setStatusMessage(err instanceof Error ? err.message : 'Failed to save copy.');
-      }
-    } else {
-      setStatusMessage('Pages, copy, and section images updated in local preview (config_version bumped).');
+    setIsSaving(true);
+    try {
+      await saveAdminCopy(token.trim(), copyDraft);
+      await saveAdminSettings(token.trim(), {
+        jamsummit_hero_image_url: settingsDraft.jamsummit_hero_image_url,
+      });
+      applyLocalCopy(copyDraft);
+      applyLocalSettings({ jamsummit_hero_image_url: settingsDraft.jamsummit_hero_image_url });
+      await refresh();
+      showStatus('Pages, copy, and section images saved to Turso (config_version bumped).');
+    } catch (err) {
+      showStatus(err instanceof Error ? err.message : 'Failed to save copy to Turso.', true);
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -256,9 +269,14 @@ export function AdminPage() {
     setMerchColorsText(item.colors.join(', '));
   };
 
-  const handleSaveMerch = (e: React.FormEvent) => {
+  const handleSaveMerch = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!merchDraft.name.trim()) return;
+    if (!merchDraft.name.trim() || isSaving) return;
+    if (!connected || !token.trim()) {
+      showStatus('Sign in with ADMIN_API_TOKEN before saving merch items.', true);
+      return;
+    }
+
     const parsedSizes = merchSizesText
       .split(',')
       .map((s) => s.trim())
@@ -268,68 +286,125 @@ export function AdminPage() {
       .map((c) => c.trim())
       .filter(Boolean);
 
-    const record: MerchItem = {
-      ...merchDraft,
-      id: merchDraft.id || Date.now(),
+    const isUpdate = merchDraft.id > 0 && data.merch.some((m) => m.id === merchDraft.id);
+    const payload = {
+      id: isUpdate ? merchDraft.id : undefined,
       slug:
         merchDraft.slug ||
         merchDraft.name
           .toLowerCase()
           .replace(/[^a-z0-9]+/g, '-')
           .replace(/^-|-$/g, ''),
+      name: merchDraft.name.trim(),
+      category: merchDraft.category.trim() || 'Shirts',
+      description: merchDraft.description.trim(),
+      price_ngn: Math.max(0, Math.round(Number(merchDraft.price_ngn) || 0)),
       sizes: parsedSizes.length ? parsedSizes : ['Standard'],
       colors: parsedColors.length ? parsedColors : ['Navy'],
-      price_ngn: Math.max(0, Math.round(Number(merchDraft.price_ngn) || 0)),
+      image_url: merchDraft.image_url,
+      expected_pickup_date: merchDraft.expected_pickup_date || 'March 18, 2027',
+      is_preorder: merchDraft.is_preorder,
+      is_visible: merchDraft.is_visible,
     };
 
-    const exists = data.merch.some((m) => m.id === record.id);
-    applyLocalMerch(
-      exists ? data.merch.map((m) => (m.id === record.id ? record : m)) : [...data.merch, record],
-    );
-    setStatusMessage(
-      `${exists ? 'Updated' : 'Added'} merch item "${record.name}" (config_version bumped).`,
-    );
-    setMerchDraft(EMPTY_MERCH_DRAFT);
-    setMerchSizesText('S, M, L, XL, XXL');
-    setMerchColorsText('Navy, Royal Blue, White');
+    setIsSaving(true);
+    try {
+      await saveAdminMerch(token.trim(), isUpdate ? 'PUT' : 'POST', payload);
+      await refresh();
+      showStatus(`${isUpdate ? 'Updated' : 'Added'} merch item "${payload.name}" in Turso.`);
+      setMerchDraft(EMPTY_MERCH_DRAFT);
+      setMerchSizesText('S, M, L, XL, XXL');
+      setMerchColorsText('Navy, Royal Blue, White');
+    } catch (err) {
+      showStatus(err instanceof Error ? err.message : 'Failed to save merch item.', true);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
-  const handleSaveExecutive = (e: React.FormEvent) => {
+  const handleDeleteMerch = async (item: MerchItem) => {
+    if (!window.confirm(`Delete merch item "${item.name}"?`)) return;
+    if (!connected || !token.trim()) {
+      showStatus('Sign in with ADMIN_API_TOKEN before deleting merch items.', true);
+      return;
+    }
+    setIsSaving(true);
+    try {
+      await saveAdminMerch(token.trim(), 'DELETE', { id: item.id });
+      await refresh();
+      showStatus(`Deleted merch item "${item.name}" from Turso.`);
+    } catch (err) {
+      showStatus(err instanceof Error ? err.message : 'Failed to delete merch item.', true);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleSaveExecutive = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!execDraft.name.trim() || !execDraft.role.trim()) return;
-    const record: Executive = {
-      ...execDraft,
-      id: execDraft.id || Date.now(),
+    if (!execDraft.name.trim() || !execDraft.role.trim() || isSaving) return;
+    if (!connected || !token.trim()) {
+      showStatus('Sign in with ADMIN_API_TOKEN before saving executives.', true);
+      return;
+    }
+
+    const isUpdate = execDraft.id > 0 && data.executives.some((ex) => ex.id === execDraft.id);
+    const payload = {
+      id: isUpdate ? execDraft.id : undefined,
+      name: execDraft.name.trim(),
+      role: execDraft.role.trim(),
+      bio: execDraft.bio.trim(),
+      photo_url: execDraft.photo_url,
+      contact_url: execDraft.contact_url.trim(),
       sort_order: Number(execDraft.sort_order) || data.executives.length + 1,
       is_visible: execDraft.is_visible !== false,
     };
-    const exists = data.executives.some((ex) => ex.id === record.id);
-    const next = exists
-      ? data.executives.map((ex) => (ex.id === record.id ? record : ex))
-      : [...data.executives, record];
-    next.sort((a, b) => a.sort_order - b.sort_order);
-    applyLocalExecutives(next);
-    setStatusMessage(
-      `${exists ? 'Updated' : 'Added'} executive "${record.name}" (config_version bumped).`,
-    );
-    setExecDraft(EMPTY_EXEC_DRAFT);
+
+    setIsSaving(true);
+    try {
+      await saveAdminExecutive(token.trim(), isUpdate ? 'PUT' : 'POST', payload);
+      await refresh();
+      showStatus(`${isUpdate ? 'Updated' : 'Added'} executive "${payload.name}" in Turso.`);
+      setExecDraft(EMPTY_EXEC_DRAFT);
+    } catch (err) {
+      showStatus(err instanceof Error ? err.message : 'Failed to save executive.', true);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleDeleteExecutive = async (exec: Executive) => {
+    if (!window.confirm(`Remove executive "${exec.name}"?`)) return;
+    if (!connected || !token.trim()) {
+      showStatus('Sign in with ADMIN_API_TOKEN before removing executives.', true);
+      return;
+    }
+    setIsSaving(true);
+    try {
+      await saveAdminExecutive(token.trim(), 'DELETE', { id: exec.id });
+      await refresh();
+      showStatus(`Removed executive "${exec.name}" from Turso.`);
+    } catch (err) {
+      showStatus(err instanceof Error ? err.message : 'Failed to remove executive.', true);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleOrderStatusChange = async (orderCode: string, nextStatus: string) => {
-    setOrders((prev) =>
-      prev.map((o) =>
-        o.order_code === orderCode
-          ? { ...o, status: nextStatus as PreorderOrderSummary['status'] }
-          : o,
-      ),
-    );
-    if (connected && token.trim()) {
-      try {
-        await updateOrderStatus(token.trim(), orderCode, nextStatus);
-        setStatusMessage(`Order ${orderCode} marked as ${nextStatus}.`);
-      } catch (err) {
-        setStatusMessage(err instanceof Error ? err.message : 'Status update failed.');
-      }
+    if (!connected || !token.trim()) return;
+    try {
+      await updateOrderStatus(token.trim(), orderCode, nextStatus);
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.order_code === orderCode
+            ? { ...o, status: nextStatus as PreorderOrderSummary['status'] }
+            : o,
+        ),
+      );
+      showStatus(`Order ${orderCode} marked as ${nextStatus} in Turso.`);
+    } catch (err) {
+      showStatus(err instanceof Error ? err.message : 'Status update failed.', true);
     }
   };
 
@@ -547,7 +622,14 @@ export function AdminPage() {
         </section>
 
         {statusMessage && (
-          <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-xs font-semibold text-cfi-navy">
+          <div
+            role="status"
+            className={`mt-4 rounded-xl border px-4 py-2.5 text-xs font-semibold ${
+              statusIsError
+                ? 'border-red-200 bg-red-50 text-red-700'
+                : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+            }`}
+          >
             {statusMessage}
           </div>
         )}
@@ -609,6 +691,7 @@ export function AdminPage() {
                     fallbackPreviewSrc={jamsummitLogo}
                     fallbackLabel="jamsummit.png"
                     darkPreviewBackdrop
+                    uploadFolder="site"
                   />
                   <ImageField
                     label="JAMSUMMIT Hero Banner"
@@ -619,6 +702,7 @@ export function AdminPage() {
                     fallbackPreviewSrc={jamsummitLogo}
                     fallbackLabel="jamsummit.png"
                     darkPreviewBackdrop
+                    uploadFolder="jamsummit"
                   />
                   <ImageField
                     label="About Us Wide Banner"
@@ -627,6 +711,7 @@ export function AdminPage() {
                     fallbackPreviewSrc={jamsummitLogo}
                     fallbackLabel="jamsummit.png"
                     darkPreviewBackdrop
+                    uploadFolder="about"
                   />
                   <ImageField
                     label="Freshers & Graduates Photo 1"
@@ -634,6 +719,7 @@ export function AdminPage() {
                     onChange={(val) => setCopyDraft({ ...copyDraft, freshers_image_1_url: val })}
                     fallbackPreviewSrc={freshersFallback1}
                     fallbackLabel="hero-2.jpg"
+                    uploadFolder="freshers"
                   />
                   <ImageField
                     label="Freshers & Graduates Photo 2"
@@ -641,6 +727,7 @@ export function AdminPage() {
                     onChange={(val) => setCopyDraft({ ...copyDraft, freshers_image_2_url: val })}
                     fallbackPreviewSrc={freshersFallback2}
                     fallbackLabel="hero-4.jpg"
+                    uploadFolder="freshers"
                   />
                   <ImageField
                     label="Freshers & Graduates Photo 3"
@@ -648,6 +735,7 @@ export function AdminPage() {
                     onChange={(val) => setCopyDraft({ ...copyDraft, freshers_image_3_url: val })}
                     fallbackPreviewSrc={freshersFallback3}
                     fallbackLabel="hero-6.jpg"
+                    uploadFolder="freshers"
                   />
                 </div>
               </div>
@@ -905,6 +993,7 @@ export function AdminPage() {
                   fallbackLabel="jamsummit.png"
                   darkPreviewBackdrop
                   maxDimension={1000}
+                  uploadFolder="merch"
                 />
 
                 <div className="grid gap-3 sm:grid-cols-3">
@@ -1056,9 +1145,7 @@ export function AdminPage() {
                             </button>
                             <button
                               type="button"
-                              onClick={() =>
-                                applyLocalMerch(data.merch.filter((m) => m.id !== item.id))
-                              }
+                              onClick={() => void handleDeleteMerch(item)}
                               className="inline-flex h-10 w-10 items-center justify-center rounded-full text-slate-400 hover:bg-red-50 hover:text-red-600"
                               aria-label={`Delete ${item.name}`}
                             >
@@ -1105,6 +1192,7 @@ export function AdminPage() {
                   fallbackPreviewSrc={cfiLogo}
                   fallbackLabel="Initials avatar"
                   maxDimension={800}
+                  uploadFolder="executives"
                 />
 
                 <div className="grid gap-3 sm:grid-cols-3">
@@ -1206,9 +1294,7 @@ export function AdminPage() {
                       </button>
                       <button
                         type="button"
-                        onClick={() =>
-                          applyLocalExecutives(data.executives.filter((e) => e.id !== exec.id))
-                        }
+                        onClick={() => void handleDeleteExecutive(exec)}
                         className="inline-flex h-10 w-10 items-center justify-center rounded-full text-slate-400 hover:bg-red-50 hover:text-red-600"
                         aria-label={`Remove ${exec.name}`}
                       >
@@ -1436,9 +1522,10 @@ export function AdminPage() {
             <AdminMediaFoldersTab
               albums={data.albums}
               onChangeAlbums={applyLocalAlbums}
+              onRefresh={refresh}
               token={token}
               connected={connected}
-              onStatus={setStatusMessage}
+              onStatus={(msg) => showStatus(msg, /fail|error/i.test(msg))}
             />
           )}
 

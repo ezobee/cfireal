@@ -1,7 +1,33 @@
 import type { Handler } from '@netlify/functions';
 import { ensureSchemaUpToDate, getDb, isDatabaseConfigured } from './lib/db';
 import { handleOptions, isAdminAuthorized, json, parseJsonBody } from './lib/http';
+import { isR2Configured, uploadBufferToR2 } from './lib/r2';
 import { cleanText } from './lib/validation';
+
+const IMAGE_DATA_URL_RE = /^data:image\/(webp|jpeg|jpg|png|gif);base64,[A-Za-z0-9+/=]+$/;
+
+/**
+ * Safely accepts either a regular URL/text (up to `maxTextLen`) or a compressed
+ * base64 image data URL (up to `maxDataUrlLen`) without silently truncating images.
+ */
+function cleanImageOrText(
+  value: unknown,
+  maxTextLen = 1000,
+  maxDataUrlLen = 600_000,
+): string {
+  if (typeof value !== 'string') return '';
+  const trimmed = value.trim();
+  if (!trimmed) return '';
+  if (IMAGE_DATA_URL_RE.test(trimmed)) {
+    if (trimmed.length > maxDataUrlLen) {
+      throw new Error(
+        'Image is too large to save inline in the database. Upload it to Cloudflare R2 and paste the public URL instead.',
+      );
+    }
+    return trimmed;
+  }
+  return trimmed.slice(0, maxTextLen);
+}
 
 /**
  * Protected router for all /api/admin/* endpoints.
@@ -27,6 +53,41 @@ export const handler: Handler = async (event) => {
   try {
     const db = getDb();
     await ensureSchemaUpToDate(db);
+
+    if (event.httpMethod === 'POST' && subPath === '/upload') {
+      const b = parseJsonBody<{
+        dataUrl?: string;
+        folder?: string;
+        filename?: string;
+      }>(event);
+      if (!b?.dataUrl || typeof b.dataUrl !== 'string') {
+        return json(400, { error: 'dataUrl is required for upload.' });
+      }
+      if (!isR2Configured()) {
+        return json(503, {
+          error:
+            'Cloudflare R2 is not configured on the server. Add R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME, and R2_PUBLIC_BASE_URL in Netlify env vars and redeploy.',
+        });
+      }
+      const match = /^data:(image\/(?:webp|jpeg|jpg|png|gif));base64,([A-Za-z0-9+/=]+)$/.exec(
+        b.dataUrl.trim(),
+      );
+      if (!match) {
+        return json(400, { error: 'Only WebP, JPEG, PNG, or GIF image data URLs are supported.' });
+      }
+      const contentType = match[1] === 'image/jpg' ? 'image/jpeg' : match[1];
+      const buffer = Buffer.from(match[2], 'base64');
+      if (buffer.length > 4 * 1024 * 1024) {
+        return json(413, { error: 'Image must be 4 MB or smaller after compression.' });
+      }
+      const uploaded = await uploadBufferToR2({
+        buffer,
+        contentType,
+        folder: cleanText(b.folder || 'uploads', 40),
+        filename: cleanText(b.filename || 'image.webp', 120),
+      });
+      return json(201, { ok: true, ...uploaded });
+    }
 
     if (event.httpMethod === 'GET' && (subPath === '' || subPath === '/overview')) {
       const [settingsRes, copyRes, merchRes, execRes, albumsRes, regRes, orderRes, batchRes] =
@@ -107,7 +168,11 @@ export const handler: Handler = async (event) => {
       for (const field of allowedStringFields) {
         if (field in body) {
           setClauses.push(`${field} = ?`);
-          args.push(cleanText(body[field], 500));
+          if (field === 'jamsummit_hero_image_url') {
+            args.push(cleanImageOrText(body[field], 1000, 600_000));
+          } else {
+            args.push(cleanText(body[field], 500));
+          }
         }
       }
       for (const field of allowedBoolFields) {
@@ -124,10 +189,19 @@ export const handler: Handler = async (event) => {
       setClauses.push('config_version = config_version + 1');
       setClauses.push("updated_at = datetime('now')");
 
-      await db.execute({
+      const updateRes = await db.execute({
         sql: `UPDATE site_settings SET ${setClauses.join(', ')} WHERE id = 1`,
         args,
       });
+
+      // Ensure row id=1 exists even if seed.sql wasn't executed yet
+      if (updateRes.rowsAffected === 0) {
+        await db.execute('INSERT OR IGNORE INTO site_settings (id) VALUES (1)');
+        await db.execute({
+          sql: `UPDATE site_settings SET ${setClauses.join(', ')} WHERE id = 1`,
+          args,
+        });
+      }
 
       const updated = await db.execute('SELECT * FROM site_settings WHERE id = 1');
       return json(200, { settings: updated.rows[0] ?? null });
@@ -143,15 +217,32 @@ export const handler: Handler = async (event) => {
       for (const [key, value] of Object.entries(entries)) {
         const cleanKey = cleanText(key, 80);
         if (!cleanKey) continue;
-        const maxLen = cleanKey === 'home_hero_slides_json' ? 12000 : 2000;
+
+        let cleanVal = '';
+        if (cleanKey === 'home_hero_slides_json') {
+          const raw = typeof value === 'string' ? value.trim() : '';
+          if (raw.length > 2_500_000) {
+            return json(413, {
+              error:
+                'Homepage hero slideshow payload is too large for inline database storage. Upload the slide photos to Cloudflare R2 and paste their public URLs.',
+            });
+          }
+          cleanVal = raw;
+        } else if (cleanKey.endsWith('_image_url')) {
+          cleanVal = cleanImageOrText(value, 1000, 600_000);
+        } else {
+          cleanVal = cleanText(value, 4000);
+        }
+
         await db.execute({
           sql: `INSERT INTO page_copy (copy_key, content, updated_at)
                 VALUES (?, ?, datetime('now'))
                 ON CONFLICT(copy_key) DO UPDATE SET content = excluded.content, updated_at = datetime('now')`,
-          args: [cleanKey, cleanText(value, maxLen)],
+          args: [cleanKey, cleanVal],
         });
       }
 
+      await db.execute('INSERT OR IGNORE INTO site_settings (id) VALUES (1)');
       await db.execute(
         "UPDATE site_settings SET config_version = config_version + 1, updated_at = datetime('now') WHERE id = 1",
       );
@@ -186,7 +277,7 @@ export const handler: Handler = async (event) => {
       if (!b?.name || !b?.price_ngn) return json(400, { error: 'Name and price are required.' });
       const name = cleanText(b.name, 120);
       const slug = cleanText(b.slug || name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), 100);
-      await db.execute({
+      const insertRes = await db.execute({
         sql: `INSERT INTO merch_items (slug, name, category, description, price_ngn, sizes_json, colors_json, image_url, expected_pickup_date, is_preorder, is_visible)
               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         args: [
@@ -197,7 +288,7 @@ export const handler: Handler = async (event) => {
           Math.max(0, Math.round(Number(b.price_ngn))),
           JSON.stringify(Array.isArray(b.sizes) ? b.sizes : ['S', 'M', 'L', 'XL']),
           JSON.stringify(Array.isArray(b.colors) ? b.colors : ['Navy', 'Royal Blue', 'White']),
-          cleanText(b.image_url || '', 500),
+          cleanImageOrText(b.image_url || '', 1000, 600_000),
           cleanText(b.expected_pickup_date || 'March 18, 2027', 80),
           b.is_preorder === false ? 0 : 1,
           b.is_visible === false ? 0 : 1,
@@ -206,7 +297,7 @@ export const handler: Handler = async (event) => {
       await db.execute(
         "UPDATE site_settings SET config_version = config_version + 1, updated_at = datetime('now') WHERE id = 1",
       );
-      return json(201, { ok: true });
+      return json(201, { ok: true, id: Number(insertRes.lastInsertRowid) });
     }
 
     if (event.httpMethod === 'PUT' && subPath === '/merch') {
@@ -226,7 +317,7 @@ export const handler: Handler = async (event) => {
           Math.max(0, Math.round(Number(b.price_ngn))),
           JSON.stringify(Array.isArray(b.sizes) ? b.sizes : ['S', 'M', 'L', 'XL']),
           JSON.stringify(Array.isArray(b.colors) ? b.colors : ['Navy', 'Royal Blue', 'White']),
-          cleanText(b.image_url || '', 500),
+          cleanImageOrText(b.image_url || '', 1000, 600_000),
           cleanText(b.expected_pickup_date || 'March 18, 2027', 80),
           b.is_preorder === false ? 0 : 1,
           b.is_visible === false ? 0 : 1,
@@ -252,13 +343,13 @@ export const handler: Handler = async (event) => {
     if (event.httpMethod === 'POST' && subPath === '/executives') {
       const b = parseJsonBody<Record<string, unknown>>(event);
       if (!b?.name || !b?.role) return json(400, { error: 'Name and role are required.' });
-      await db.execute({
+      const insertRes = await db.execute({
         sql: 'INSERT INTO executives (name, role, bio, photo_url, contact_url, sort_order, is_visible) VALUES (?, ?, ?, ?, ?, ?, ?)',
         args: [
           cleanText(b.name, 120),
           cleanText(b.role, 120),
           cleanText(b.bio || '', 400),
-          cleanText(b.photo_url || '', 500),
+          cleanImageOrText(b.photo_url || '', 1000, 600_000),
           cleanText(b.contact_url || '', 300),
           Number(b.sort_order ?? 0),
           b.is_visible === false ? 0 : 1,
@@ -267,7 +358,7 @@ export const handler: Handler = async (event) => {
       await db.execute(
         "UPDATE site_settings SET config_version = config_version + 1, updated_at = datetime('now') WHERE id = 1",
       );
-      return json(201, { ok: true });
+      return json(201, { ok: true, id: Number(insertRes.lastInsertRowid) });
     }
 
     if (event.httpMethod === 'PUT' && subPath === '/executives') {
@@ -283,7 +374,7 @@ export const handler: Handler = async (event) => {
           cleanText(b.name, 120),
           cleanText(b.role, 120),
           cleanText(b.bio || '', 400),
-          cleanText(b.photo_url || '', 500),
+          cleanImageOrText(b.photo_url || '', 1000, 600_000),
           cleanText(b.contact_url || '', 300),
           Number(b.sort_order ?? 0),
           b.is_visible === false ? 0 : 1,
@@ -311,14 +402,14 @@ export const handler: Handler = async (event) => {
       if (!b?.title || !b?.category) return json(400, { error: 'Title and category are required.' });
       const title = cleanText(b.title, 120);
       const slug = cleanText(b.slug || title.toLowerCase().replace(/[^a-z0-9]+/g, '-'), 100);
-      await db.execute({
+      const insertRes = await db.execute({
         sql: 'INSERT INTO media_albums (slug, title, category, description, cover_url, is_visible, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)',
         args: [
           slug,
           title,
           cleanText(b.category, 60),
           cleanText(b.description || '', 400),
-          cleanText(b.cover_url || '', 500),
+          cleanImageOrText(b.cover_url || '', 1000, 600_000),
           b.is_visible === false ? 0 : 1,
           Number(b.sort_order ?? 0),
         ],
@@ -326,7 +417,7 @@ export const handler: Handler = async (event) => {
       await db.execute(
         "UPDATE site_settings SET config_version = config_version + 1, updated_at = datetime('now') WHERE id = 1",
       );
-      return json(201, { ok: true });
+      return json(201, { ok: true, id: Number(insertRes.lastInsertRowid) });
     }
 
     if (event.httpMethod === 'PUT' && subPath === '/albums') {
@@ -340,7 +431,7 @@ export const handler: Handler = async (event) => {
           cleanText(b.title, 120),
           cleanText(b.category, 60),
           cleanText(b.description || '', 400),
-          cleanText(b.cover_url || '', 500),
+          cleanImageOrText(b.cover_url || '', 1000, 600_000),
           b.is_visible === false ? 0 : 1,
           Number(b.sort_order ?? 0),
           Number(b.id),
@@ -388,11 +479,11 @@ export const handler: Handler = async (event) => {
         }
       }
 
-      const fullUrl = cleanText(b.full_url, 1000);
-      const thumbnailUrl = cleanText(b.thumbnail_url || b.poster_url || fullUrl, 1000);
-      const posterUrl = cleanText(b.poster_url || '', 1000);
+      const fullUrl = cleanImageOrText(b.full_url, 1000, 600_000);
+      const thumbnailUrl = cleanImageOrText(b.thumbnail_url || b.poster_url || fullUrl, 1000, 600_000);
+      const posterUrl = cleanImageOrText(b.poster_url || '', 1000, 600_000);
 
-      await db.execute({
+      const insertRes = await db.execute({
         sql: `INSERT INTO media_items
               (album_id, title, media_type, thumbnail_url, full_url, poster_url, r2_key, mime_type, duration_seconds, file_size_bytes, sort_order)
               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -413,7 +504,7 @@ export const handler: Handler = async (event) => {
       await db.execute(
         "UPDATE site_settings SET config_version = config_version + 1, updated_at = datetime('now') WHERE id = 1",
       );
-      return json(201, { ok: true });
+      return json(201, { ok: true, id: Number(insertRes.lastInsertRowid) });
     }
 
     if (event.httpMethod === 'PUT' && subPath === '/media-items') {
@@ -425,8 +516,8 @@ export const handler: Handler = async (event) => {
               WHERE id = ?`,
         args: [
           cleanText(b.title || '', 140),
-          cleanText(b.poster_url || '', 1000),
-          cleanText(b.thumbnail_url || '', 1000),
+          cleanImageOrText(b.poster_url || '', 1000, 600_000),
+          cleanImageOrText(b.thumbnail_url || '', 1000, 600_000),
           Number(b.sort_order ?? 0),
           Number(b.id),
         ],

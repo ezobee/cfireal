@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowDown, ArrowUp, Plus, RotateCcw, Trash2, Upload } from 'lucide-react';
 import { compressImageToWebp } from '../lib/image';
+import { uploadAdminImage } from '../lib/api';
 import {
   DEFAULT_HERO_SLIDES,
   MAX_HERO_SLIDES,
@@ -80,10 +81,34 @@ export function AdminHeroSlidesEditor({
     setStatusMap((prev) => ({ ...prev, [idx]: 'Compressing to WebP...' }));
     try {
       const res = await compressImageToWebp(file, 1400, 0.8);
+      const token = sessionStorage.getItem('cfi_admin_token')?.trim() || '';
+      if (token) {
+        setStatusMap((prev) => ({ ...prev, [idx]: `Uploading to Cloudflare R2 (${res.sizeKb} KB WebP)...` }));
+        try {
+          const uploaded = await uploadAdminImage(token, {
+            dataUrl: res.dataUrl,
+            folder: 'hero',
+            filename: file.name.replace(/\.[^.]+$/, '') + '.webp',
+          });
+          handleUrlChange(idx, uploaded.publicUrl);
+          setStatusMap((prev) => ({
+            ...prev,
+            [idx]: `Uploaded to R2 (${res.width}×${res.height}px, ${res.sizeKb} KB). Click Save Pages, Images & Copy.`,
+          }));
+          return;
+        } catch (uploadErr) {
+          handleUrlChange(idx, res.dataUrl);
+          setStatusMap((prev) => ({
+            ...prev,
+            [idx]: `R2 upload failed (${uploadErr instanceof Error ? uploadErr.message : 'error'}). Kept local WebP preview.`,
+          }));
+          return;
+        }
+      }
       handleUrlChange(idx, res.dataUrl);
       setStatusMap((prev) => ({
         ...prev,
-        [idx]: `WebP ready (${res.width}×${res.height}px, ${res.sizeKb} KB). For multi-device persistence, upload to R2 and paste URL.`,
+        [idx]: `WebP ready (${res.width}×${res.height}px, ${res.sizeKb} KB).`,
       }));
     } catch (err) {
       setStatusMap((prev) => ({

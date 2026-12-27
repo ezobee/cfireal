@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { ImageField } from './ImageField';
 import { compressImageToWebp } from '../lib/image';
-import { saveAdminAlbum, saveAdminMediaItem } from '../lib/api';
+import { saveAdminAlbum, saveAdminMediaItem, uploadAdminImage } from '../lib/api';
 import { formatDuration, formatFileSize } from '../lib/format';
 import type { MediaAlbum, MediaCategory, MediaItem } from '../types/site';
 import jamsummitLogo from '../assets/jamsummit.png';
@@ -23,6 +23,7 @@ const MAX_VIDEO_BYTES = 100 * 1024 * 1024; // 100 MB MP4/WebM
 interface AdminMediaFoldersTabProps {
   albums: MediaAlbum[];
   onChangeAlbums: (next: MediaAlbum[]) => void;
+  onRefresh?: () => Promise<void>;
   token: string;
   connected: boolean;
   onStatus: (message: string) => void;
@@ -31,6 +32,7 @@ interface AdminMediaFoldersTabProps {
 export function AdminMediaFoldersTab({
   albums,
   onChangeAlbums,
+  onRefresh,
   token,
   connected,
   onStatus,
@@ -111,17 +113,20 @@ export function AdminMediaFoldersTab({
         sort_order: albums.length + 1,
         items: [],
       };
-      onChangeAlbums([...albums, created]);
-      setSelectedAlbumId(created.id);
       if (connected && token.trim()) {
         try {
-          await saveAdminAlbum(token.trim(), 'POST', payload);
+          const res = await saveAdminAlbum(token.trim(), 'POST', payload);
+          if (res.id) setSelectedAlbumId(res.id);
+          await onRefresh?.();
         } catch (err) {
           onStatus(err instanceof Error ? err.message : 'Folder creation failed.');
           return;
         }
+      } else {
+        onChangeAlbums([...albums, created]);
+        setSelectedAlbumId(created.id);
       }
-      onStatus(`Created folder "${created.title}" (config_version bumped).`);
+      onStatus(`Created folder "${created.title}" in Turso (config_version bumped).`);
     }
 
     resetAlbumForm();
@@ -182,11 +187,44 @@ export function AdminMediaFoldersTab({
     try {
       const thumb = await compressImageToWebp(file, 640, 0.78);
       const full = await compressImageToWebp(file, 1600, 0.85);
-      setItemThumbUrl(thumb.dataUrl);
-      setItemFullUrl(full.dataUrl);
+      const baseName = file.name.replace(/\.[^.]+$/, '');
+      if (!itemTitle) setItemTitle(baseName);
       setItemSizeBytes(full.blob.size);
       setItemMime('image/webp');
-      if (!itemTitle) setItemTitle(file.name.replace(/\.[^.]+$/, ''));
+
+      if (connected && token.trim()) {
+        setUploadNote('Uploading thumbnail and image to Cloudflare R2...');
+        try {
+          const [thumbUp, fullUp] = await Promise.all([
+            uploadAdminImage(token.trim(), {
+              dataUrl: thumb.dataUrl,
+              folder: 'media',
+              filename: `${baseName}-thumb.webp`,
+            }),
+            uploadAdminImage(token.trim(), {
+              dataUrl: full.dataUrl,
+              folder: 'media',
+              filename: `${baseName}.webp`,
+            }),
+          ]);
+          setItemThumbUrl(thumbUp.publicUrl);
+          setItemFullUrl(fullUp.publicUrl);
+          setUploadNote(
+            `Uploaded to R2: ${thumb.sizeKb} KB thumb / ${full.sizeKb} KB full. Click Save to Folder.`,
+          );
+          return;
+        } catch (uploadErr) {
+          setItemThumbUrl(thumb.dataUrl);
+          setItemFullUrl(full.dataUrl);
+          setUploadNote(
+            `R2 upload failed (${uploadErr instanceof Error ? uploadErr.message : 'error'}). Kept local WebP preview.`,
+          );
+          return;
+        }
+      }
+
+      setItemThumbUrl(thumb.dataUrl);
+      setItemFullUrl(full.dataUrl);
       setUploadNote(`Ready: WebP thumbnail ${thumb.sizeKb} KB / full ${full.sizeKb} KB.`);
     } catch (err) {
       setUploadNote(err instanceof Error ? err.message : 'Image compression failed.');

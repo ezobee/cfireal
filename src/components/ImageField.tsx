@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ImagePlus, RotateCcw } from 'lucide-react';
 import { compressImageToWebp } from '../lib/image';
+import { uploadAdminImage } from '../lib/api';
 
 interface ImageFieldProps {
   label: string;
@@ -11,11 +12,13 @@ interface ImageFieldProps {
   darkPreviewBackdrop?: boolean;
   placeholder?: string;
   maxDimension?: number;
+  uploadFolder?: string;
 }
 
 /**
- * Reusable /admin image editor supporting both client-side WebP upload compression
- * and direct Cloudflare R2 URL input, with live thumbnail preview and safe fallback.
+ * Reusable /admin image editor supporting client-side WebP compression,
+ * automatic upload to Cloudflare R2 (via POST /api/admin/upload), direct URL input,
+ * live thumbnail preview, and safe fallback.
  */
 export function ImageField({
   label,
@@ -24,22 +27,49 @@ export function ImageField({
   fallbackPreviewSrc,
   fallbackLabel = 'Default asset',
   darkPreviewBackdrop = false,
-  placeholder = 'https://media.example.com/image.webp',
+  placeholder = 'https://pub-xxx.r2.dev/uploads/image.webp',
   maxDimension = 1400,
+  uploadFolder = 'site',
 }: ImageFieldProps) {
   const [note, setNote] = useState('');
+  const [isError, setIsError] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setBusy(true);
+    setIsError(false);
     setNote('Compressing image to WebP...');
     try {
       const result = await compressImageToWebp(file, maxDimension, 0.82);
+      const token = sessionStorage.getItem('cfi_admin_token')?.trim() || '';
+
+      if (token) {
+        setNote(`Uploading to Cloudflare R2 (${result.sizeKb} KB WebP)...`);
+        try {
+          const uploaded = await uploadAdminImage(token, {
+            dataUrl: result.dataUrl,
+            folder: uploadFolder,
+            filename: file.name.replace(/\.[^.]+$/, '') + '.webp',
+          });
+          onChange(uploaded.publicUrl);
+          setNote(`Uploaded to R2 (${result.width}×${result.height}px, ${result.sizeKb} KB). Click Save to persist.`);
+          return;
+        } catch (uploadErr) {
+          onChange(result.dataUrl);
+          setIsError(true);
+          setNote(
+            `R2 upload failed (${uploadErr instanceof Error ? uploadErr.message : 'error'}). Kept local WebP preview.`,
+          );
+          return;
+        }
+      }
+
       onChange(result.dataUrl);
       setNote(`WebP ready (${result.width}×${result.height}px, ${result.sizeKb} KB).`);
     } catch (err) {
+      setIsError(true);
       setNote(err instanceof Error ? err.message : 'Compression failed.');
     } finally {
       setBusy(false);
@@ -116,7 +146,11 @@ export function ImageField({
             )}
           </div>
 
-          {note && <p className="text-[11px] font-medium text-cfi-blue">{note}</p>}
+          {note && (
+            <p className={`text-[11px] font-medium ${isError ? 'text-red-600' : 'text-cfi-blue'}`}>
+              {note}
+            </p>
+          )}
         </div>
       </div>
     </div>
