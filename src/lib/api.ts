@@ -1,4 +1,12 @@
-import type { BootstrapPayload, PreorderOrderSummary, BatchSummaryRow, SiteSettings } from '../types/site';
+import type {
+  BootstrapPayload,
+  Executive,
+  MediaAlbum,
+  MerchItem,
+  PreorderOrderSummary,
+  BatchSummaryRow,
+  SiteSettings,
+} from '../types/site';
 
 async function requestJson<T>(url: string, options?: RequestInit): Promise<T> {
   const response = await fetch(url, {
@@ -89,11 +97,11 @@ export function submitPreorder(payload: PreorderRequest): Promise<PreorderRespon
 }
 
 export interface AdminOverviewResponse {
-  settings: SiteSettings;
+  settings: SiteSettings | null;
   copy: Record<string, string>;
-  merch: Array<Record<string, unknown>>;
-  executives: Array<Record<string, unknown>>;
-  albums: Array<Record<string, unknown>>;
+  merch: MerchItem[];
+  executives: Executive[];
+  albums: MediaAlbum[];
   registrations: Array<Record<string, unknown>>;
   orders: PreorderOrderSummary[];
   batchSummary: BatchSummaryRow[];
@@ -126,6 +134,49 @@ export function updateOrderStatus(token: string, orderCode: string, status: stri
     method: 'PATCH',
     headers: { Authorization: `Bearer ${token}` },
     body: JSON.stringify({ orderCode, status }),
+  });
+}
+
+export function requestAdminUploadUrl(
+  token: string,
+  payload: { filename: string; contentType: string; folder: string; fileSizeBytes: number },
+) {
+  return requestJson<{ ok: boolean; uploadUrl: string; publicUrl: string; r2Key: string }>(
+    '/api/admin/upload-url',
+    {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function uploadFileDirectToR2(
+  uploadUrl: string,
+  file: File,
+  onProgress?: (percent: number) => void,
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', uploadUrl, true);
+    xhr.setRequestHeader('Content-Type', file.type);
+
+    xhr.upload.onprogress = (ev) => {
+      if (ev.lengthComputable && onProgress) {
+        onProgress(Math.round((ev.loaded / ev.total) * 100));
+      }
+    };
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) resolve();
+      else reject(new Error(`R2 rejected upload (${xhr.status}). Check R2 bucket CORS policy.`));
+    };
+    xhr.onerror = () =>
+      reject(
+        new Error(
+          'Upload blocked by network or R2 CORS policy. Ensure your site origin is allowed for PUT in Cloudflare R2 Settings -> CORS Policy.',
+        ),
+      );
+    xhr.send(file);
   });
 }
 

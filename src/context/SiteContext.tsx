@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { fetchBootstrap } from '../lib/api';
 import { FALLBACK_BOOTSTRAP } from '../lib/fallbackData';
 import type { BootstrapPayload, CartItem, SiteSettings, MerchItem, Executive, MediaAlbum } from '../types/site';
@@ -52,7 +52,7 @@ export function SiteProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setIsLoading(true);
     try {
       const payload = await fetchBootstrap();
@@ -66,11 +66,11 @@ export function SiteProvider({ children }: { children: ReactNode }) {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     void load();
-  }, []);
+  }, [load]);
 
   const bump = (updater: (prev: BootstrapPayload) => BootstrapPayload) => {
     setData((prev) => {

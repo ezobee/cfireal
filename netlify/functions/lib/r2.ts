@@ -75,7 +75,11 @@ export function buildR2Key(folder: string, filename: string, contentType: string
           ? 'jpg'
           : contentType === 'image/gif'
             ? 'gif'
-            : 'bin';
+            : contentType === 'video/mp4'
+              ? 'mp4'
+              : contentType === 'video/webm'
+                ? 'webm'
+                : 'bin';
 
   const base = sanitizeSegment(filename.replace(/\.[^.]+$/, ''), 'asset');
   const stamp = `${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
@@ -159,6 +163,79 @@ export async function uploadBufferToR2(params: {
   }
 
   return {
+    publicUrl: `${cfg.publicBaseUrl}/${r2Key}`,
+    r2Key,
+  };
+}
+
+/**
+ * Generates an AWS SigV4 presigned PUT URL for direct browser-to-R2 uploads
+ * (used for MP4/WebM videos up to 100 MB so uploads bypass Netlify's 6 MB payload limit).
+ */
+export function createPresignedPutUrl(params: {
+  contentType: string;
+  folder: string;
+  filename: string;
+  expiresSeconds?: number;
+}): { uploadUrl: string; publicUrl: string; r2Key: string } {
+  const cfg = getR2Config();
+  if (!cfg) {
+    throw new Error(
+      'Cloudflare R2 is not configured. Check R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME, and R2_PUBLIC_BASE_URL.',
+    );
+  }
+
+  const r2Key = buildR2Key(params.folder, params.filename, params.contentType);
+  const host = `${cfg.accountId}.r2.cloudflarestorage.com`;
+  const canonicalUri = `/${encodeRfc3986(cfg.bucketName)}/${r2Key
+    .split('/')
+    .map(encodeRfc3986)
+    .join('/')}`;
+
+  const { amzDate, dateStamp } = getAmzDate();
+  const region = 'auto';
+  const service = 's3';
+  const expires = Math.min(3600, Math.max(60, Math.floor(params.expiresSeconds ?? 900)));
+  const credentialScope = `${dateStamp}/${region}/${service}/aws4_request`;
+
+  // Query parameters MUST be sorted lexicographically by encoded key
+  const queryParams: Array<[string, string]> = [
+    ['X-Amz-Algorithm', 'AWS4-HMAC-SHA256'],
+    ['X-Amz-Credential', `${cfg.accessKeyId}/${credentialScope}`],
+    ['X-Amz-Date', amzDate],
+    ['X-Amz-Expires', String(expires)],
+    ['X-Amz-SignedHeaders', 'host'],
+  ];
+
+  const canonicalQueryString = queryParams
+    .map(([k, v]) => `${encodeRfc3986(k)}=${encodeRfc3986(v)}`)
+    .join('&');
+
+  const canonicalRequest = [
+    'PUT',
+    canonicalUri,
+    canonicalQueryString,
+    `host:${host}\n`,
+    'host',
+    'UNSIGNED-PAYLOAD',
+  ].join('\n');
+
+  const stringToSign = [
+    'AWS4-HMAC-SHA256',
+    amzDate,
+    credentialScope,
+    sha256Hex(canonicalRequest),
+  ].join('\n');
+
+  const kDate = hmac(`AWS4${cfg.secretAccessKey}`, dateStamp);
+  const kRegion = hmac(kDate, region);
+  const kService = hmac(kRegion, service);
+  const kSigning = hmac(kService, 'aws4_request');
+  const signature = crypto.createHmac('sha256', kSigning).update(stringToSign).digest('hex');
+
+  const uploadUrl = `https://${host}${canonicalUri}?${canonicalQueryString}&X-Amz-Signature=${signature}`;
+  return {
+    uploadUrl,
     publicUrl: `${cfg.publicBaseUrl}/${r2Key}`,
     r2Key,
   };

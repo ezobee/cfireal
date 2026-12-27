@@ -1,7 +1,7 @@
 import type { Handler } from '@netlify/functions';
 import { ensureSchemaUpToDate, getDb, isDatabaseConfigured } from './lib/db';
 import { handleOptions, isAdminAuthorized, json, parseJsonBody } from './lib/http';
-import { isR2Configured, uploadBufferToR2 } from './lib/r2';
+import { createPresignedPutUrl, isR2Configured, uploadBufferToR2 } from './lib/r2';
 import { cleanText } from './lib/validation';
 
 const IMAGE_DATA_URL_RE = /^data:image\/(webp|jpeg|jpg|png|gif);base64,[A-Za-z0-9+/=]+$/;
@@ -54,6 +54,42 @@ export const handler: Handler = async (event) => {
     const db = getDb();
     await ensureSchemaUpToDate(db);
 
+    if (event.httpMethod === 'POST' && subPath === '/upload-url') {
+      const b = parseJsonBody<{
+        filename?: string;
+        contentType?: string;
+        folder?: string;
+        fileSizeBytes?: number;
+      }>(event);
+      const contentType = cleanText(b?.contentType || '', 60).toLowerCase();
+      const fileSize = Math.max(0, Math.round(Number(b?.fileSizeBytes ?? 0)));
+      const allowedVideos = new Set(['video/mp4', 'video/webm']);
+      const allowedImages = new Set(['image/webp', 'image/jpeg', 'image/jpg', 'image/png', 'image/gif']);
+
+      if (!allowedVideos.has(contentType) && !allowedImages.has(contentType)) {
+        return json(400, { error: 'Only MP4/WebM videos or WebP/JPEG/PNG/GIF images are allowed.' });
+      }
+      if (allowedVideos.has(contentType) && fileSize > 100 * 1024 * 1024) {
+        return json(413, { error: 'Video files must be 100 MB or smaller.' });
+      }
+      if (allowedImages.has(contentType) && fileSize > 10 * 1024 * 1024) {
+        return json(413, { error: 'Image files must be 10 MB or smaller.' });
+      }
+      if (!isR2Configured()) {
+        return json(503, {
+          error:
+            'Cloudflare R2 is not configured on the server. Add all 5 R2_* env vars in Netlify and redeploy.',
+        });
+      }
+
+      const presigned = createPresignedPutUrl({
+        contentType: contentType === 'image/jpg' ? 'image/jpeg' : contentType,
+        folder: cleanText(b?.folder || 'videos', 40),
+        filename: cleanText(b?.filename || 'hero-video.mp4', 120),
+      });
+      return json(200, { ok: true, ...presigned });
+    }
+
     if (event.httpMethod === 'POST' && subPath === '/upload') {
       const b = parseJsonBody<{
         dataUrl?: string;
@@ -90,13 +126,14 @@ export const handler: Handler = async (event) => {
     }
 
     if (event.httpMethod === 'GET' && (subPath === '' || subPath === '/overview')) {
-      const [settingsRes, copyRes, merchRes, execRes, albumsRes, regRes, orderRes, batchRes] =
+      const [settingsRes, copyRes, merchRes, execRes, albumsRes, itemsRes, regRes, orderRes, batchRes] =
         await Promise.all([
           db.execute('SELECT * FROM site_settings WHERE id = 1'),
           db.execute('SELECT copy_key, content FROM page_copy'),
           db.execute('SELECT * FROM merch_items ORDER BY sort_order ASC, id ASC'),
           db.execute('SELECT * FROM executives ORDER BY sort_order ASC, id ASC'),
           db.execute('SELECT * FROM media_albums ORDER BY sort_order ASC, id ASC'),
+          db.execute('SELECT * FROM media_items ORDER BY sort_order ASC, id ASC'),
           db.execute(
             `SELECT id, full_name, whatsapp_number, email, category, sector, chapter, gender, level,
                     medical_issues, delegate_count, proof_of_payment_url, proof_of_payment_name,
@@ -120,12 +157,63 @@ export const handler: Handler = async (event) => {
           `),
         ]);
 
+      const safeParseArr = (raw: unknown): string[] => {
+        if (typeof raw !== 'string') return [];
+        try {
+          const parsed = JSON.parse(raw);
+          return Array.isArray(parsed) ? parsed.map(String) : [];
+        } catch {
+          return [];
+        }
+      };
+
+      const parsedMerch = merchRes.rows.map((row) => ({
+        ...row,
+        id: Number(row.id),
+        price_ngn: Number(row.price_ngn),
+        sizes: safeParseArr(row.sizes_json),
+        colors: safeParseArr(row.colors_json),
+        is_preorder: Boolean(row.is_preorder),
+        is_visible: Boolean(row.is_visible),
+        sort_order: Number(row.sort_order ?? 0),
+      }));
+
+      const parsedExecs = execRes.rows.map((row) => ({
+        ...row,
+        id: Number(row.id),
+        sort_order: Number(row.sort_order ?? 0),
+        is_visible: Boolean(row.is_visible),
+      }));
+
+      const itemsByAlbum = new Map<number, unknown[]>();
+      for (const item of itemsRes.rows) {
+        const albumId = Number(item.album_id);
+        const list = itemsByAlbum.get(albumId) ?? [];
+        list.push({
+          ...item,
+          id: Number(item.id),
+          album_id: albumId,
+          duration_seconds: Number(item.duration_seconds ?? 0),
+          file_size_bytes: Number(item.file_size_bytes ?? 0),
+          sort_order: Number(item.sort_order ?? 0),
+        });
+        itemsByAlbum.set(albumId, list);
+      }
+
+      const parsedAlbums = albumsRes.rows.map((album) => ({
+        ...album,
+        id: Number(album.id),
+        is_visible: Boolean(album.is_visible),
+        sort_order: Number(album.sort_order ?? 0),
+        items: itemsByAlbum.get(Number(album.id)) ?? [],
+      }));
+
       return json(200, {
         settings: settingsRes.rows[0] ?? null,
         copy: Object.fromEntries(copyRes.rows.map((r) => [String(r.copy_key), String(r.content)])),
-        merch: merchRes.rows,
-        executives: execRes.rows,
-        albums: albumsRes.rows,
+        merch: parsedMerch,
+        executives: parsedExecs,
+        albums: parsedAlbums,
         registrations: regRes.rows,
         orders: orderRes.rows,
         batchSummary: batchRes.rows,
@@ -305,29 +393,54 @@ export const handler: Handler = async (event) => {
       if (!b?.id || !b?.name || b?.price_ngn === undefined) {
         return json(400, { error: 'id, name, and price_ngn are required.' });
       }
-      await db.execute({
+      const name = cleanText(b.name, 120);
+      const slugBase = cleanText(b.slug || name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), 90);
+      const imageUrl = cleanImageOrText(b.image_url || '', 1000, 600_000);
+      const updateRes = await db.execute({
         sql: `UPDATE merch_items
               SET name = ?, category = ?, description = ?, price_ngn = ?, sizes_json = ?, colors_json = ?,
                   image_url = ?, expected_pickup_date = ?, is_preorder = ?, is_visible = ?, updated_at = datetime('now')
               WHERE id = ?`,
         args: [
-          cleanText(b.name, 120),
+          name,
           cleanText(b.category || 'Shirts', 60),
           cleanText(b.description || '', 500),
           Math.max(0, Math.round(Number(b.price_ngn))),
           JSON.stringify(Array.isArray(b.sizes) ? b.sizes : ['S', 'M', 'L', 'XL']),
           JSON.stringify(Array.isArray(b.colors) ? b.colors : ['Navy', 'Royal Blue', 'White']),
-          cleanImageOrText(b.image_url || '', 1000, 600_000),
+          imageUrl,
           cleanText(b.expected_pickup_date || 'March 18, 2027', 80),
           b.is_preorder === false ? 0 : 1,
           b.is_visible === false ? 0 : 1,
           Number(b.id),
         ],
       });
+      let savedId = Number(b.id);
+      if (updateRes.rowsAffected === 0) {
+        const insertRes = await db.execute({
+          sql: `INSERT INTO merch_items (slug, name, category, description, price_ngn, sizes_json, colors_json, image_url, expected_pickup_date, is_preorder, is_visible)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          args: [
+            `${slugBase}-${Date.now().toString(36)}`,
+            name,
+            cleanText(b.category || 'Shirts', 60),
+            cleanText(b.description || '', 500),
+            Math.max(0, Math.round(Number(b.price_ngn))),
+            JSON.stringify(Array.isArray(b.sizes) ? b.sizes : ['S', 'M', 'L', 'XL']),
+            JSON.stringify(Array.isArray(b.colors) ? b.colors : ['Navy', 'Royal Blue', 'White']),
+            imageUrl,
+            cleanText(b.expected_pickup_date || 'March 18, 2027', 80),
+            b.is_preorder === false ? 0 : 1,
+            b.is_visible === false ? 0 : 1,
+          ],
+        });
+        savedId = Number(insertRes.lastInsertRowid);
+      }
+      await db.execute('INSERT OR IGNORE INTO site_settings (id) VALUES (1)');
       await db.execute(
         "UPDATE site_settings SET config_version = config_version + 1, updated_at = datetime('now') WHERE id = 1",
       );
-      return json(200, { ok: true });
+      return json(200, { ok: true, id: savedId });
     }
 
     if (event.httpMethod === 'DELETE' && subPath === '/merch') {
@@ -366,7 +479,8 @@ export const handler: Handler = async (event) => {
       if (!b?.id || !b?.name || !b?.role) {
         return json(400, { error: 'id, name, and role are required.' });
       }
-      await db.execute({
+      const photoUrl = cleanImageOrText(b.photo_url || '', 1000, 600_000);
+      const updateRes = await db.execute({
         sql: `UPDATE executives
               SET name = ?, role = ?, bio = ?, photo_url = ?, contact_url = ?, sort_order = ?, is_visible = ?, updated_at = datetime('now')
               WHERE id = ?`,
@@ -374,17 +488,34 @@ export const handler: Handler = async (event) => {
           cleanText(b.name, 120),
           cleanText(b.role, 120),
           cleanText(b.bio || '', 400),
-          cleanImageOrText(b.photo_url || '', 1000, 600_000),
+          photoUrl,
           cleanText(b.contact_url || '', 300),
           Number(b.sort_order ?? 0),
           b.is_visible === false ? 0 : 1,
           Number(b.id),
         ],
       });
+      let savedId = Number(b.id);
+      if (updateRes.rowsAffected === 0) {
+        const insertRes = await db.execute({
+          sql: 'INSERT INTO executives (name, role, bio, photo_url, contact_url, sort_order, is_visible) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          args: [
+            cleanText(b.name, 120),
+            cleanText(b.role, 120),
+            cleanText(b.bio || '', 400),
+            photoUrl,
+            cleanText(b.contact_url || '', 300),
+            Number(b.sort_order ?? 0),
+            b.is_visible === false ? 0 : 1,
+          ],
+        });
+        savedId = Number(insertRes.lastInsertRowid);
+      }
+      await db.execute('INSERT OR IGNORE INTO site_settings (id) VALUES (1)');
       await db.execute(
         "UPDATE site_settings SET config_version = config_version + 1, updated_at = datetime('now') WHERE id = 1",
       );
-      return json(200, { ok: true });
+      return json(200, { ok: true, id: savedId });
     }
 
     if (event.httpMethod === 'DELETE' && subPath === '/executives') {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -23,18 +23,21 @@ import {
 } from '../lib/api';
 import { formatNgn } from '../lib/format';
 import { ImageField } from '../components/ImageField';
+import { VideoField } from '../components/VideoField';
 import { AdminMediaFoldersTab } from '../components/AdminMediaFoldersTab';
 import { AdminHeroSlidesEditor } from '../components/AdminHeroSlidesEditor';
 import { AdminLoginScreen } from '../components/AdminLoginScreen';
 import type {
   BatchSummaryRow,
   Executive,
+  MediaAlbum,
   MerchItem,
   PreorderOrderSummary,
   SiteSettings,
 } from '../types/site';
 import cfiLogo from '../assets/cfi-logo.png';
 import jamsummitLogo from '../assets/jamsummit.png';
+import jamsummitHeroVideo from '../assets/jamsummit-hero.mp4';
 import freshersFallback1 from '../assets/hero/hero-2.jpg';
 import freshersFallback2 from '../assets/hero/hero-4.jpg';
 import freshersFallback3 from '../assets/hero/hero-6.jpg';
@@ -86,7 +89,6 @@ export function AdminPage() {
     refresh,
     applyLocalSettings,
     applyLocalCopy,
-    applyLocalAlbums,
   } = useSite();
 
   const ADMIN_SESSION_KEY = 'cfi_admin_token';
@@ -107,6 +109,9 @@ export function AdminPage() {
 
   const [settingsDraft, setSettingsDraft] = useState<SiteSettings>(data.settings);
   const [copyDraft, setCopyDraft] = useState<Record<string, string>>(data.copy);
+  const [adminMerch, setAdminMerch] = useState<MerchItem[]>([]);
+  const [adminExecutives, setAdminExecutives] = useState<Executive[]>([]);
+  const [adminAlbums, setAdminAlbums] = useState<MediaAlbum[]>([]);
   const [orders, setOrders] = useState<PreorderOrderSummary[]>([]);
   const [batchSummary, setBatchSummary] = useState<BatchSummaryRow[]>([]);
   const [registrations, setRegistrations] = useState<Array<Record<string, unknown>>>([]);
@@ -154,13 +159,19 @@ export function AdminPage() {
         }
         if (overview.settings) setSettingsDraft(overview.settings);
         if (overview.copy) setCopyDraft(overview.copy);
+        setAdminMerch(overview.merch ?? []);
+        setAdminExecutives(overview.executives ?? []);
+        setAdminAlbums(overview.albums ?? []);
         setOrders(overview.orders ?? []);
         setBatchSummary(overview.batchSummary ?? []);
         setRegistrations(overview.registrations ?? []);
-        // Sync SiteContext (merch, executives, albums, settings, copy) from Turso
+        // Sync public SiteContext cache from Turso
         await refresh();
         showStatus(
-          `Connected to Turso. Active config_version: ${overview.settings?.config_version ?? data.configVersion}`,
+          overview.settings
+            ? `Connected to Turso. Active config_version: ${overview.settings.config_version}`
+            : 'Connected to Turso. Row id=1 in site_settings is empty — click Save in Pages & Copy or Event Settings to initialize it.',
+          !overview.settings,
         );
       } catch (err) {
         setConnected(false);
@@ -188,7 +199,11 @@ export function AdminPage() {
     [data.configVersion, refresh],
   );
 
+  const checkedSessionRef = useRef(false);
+
   useEffect(() => {
+    if (checkedSessionRef.current) return;
+    checkedSessionRef.current = true;
     let saved = '';
     try {
       saved = sessionStorage.getItem(ADMIN_SESSION_KEY) ?? '';
@@ -202,6 +217,21 @@ export function AdminPage() {
     }
   }, [authenticate]);
 
+  const reloadAdminFromTurso = useCallback(async () => {
+    const activeToken = token.trim();
+    if (!activeToken) return;
+    const overview = await fetchAdminOverview(activeToken);
+    if (overview.settings) setSettingsDraft(overview.settings);
+    if (overview.copy) setCopyDraft(overview.copy);
+    setAdminMerch(overview.merch ?? []);
+    setAdminExecutives(overview.executives ?? []);
+    setAdminAlbums(overview.albums ?? []);
+    setOrders(overview.orders ?? []);
+    setBatchSummary(overview.batchSummary ?? []);
+    setRegistrations(overview.registrations ?? []);
+    await refresh();
+  }, [token, refresh]);
+
   const handleSignOut = () => {
     try {
       sessionStorage.removeItem(ADMIN_SESSION_KEY);
@@ -210,6 +240,9 @@ export function AdminPage() {
     }
     setConnected(false);
     setToken('');
+    setAdminMerch([]);
+    setAdminExecutives([]);
+    setAdminAlbums([]);
     setOrders([]);
     setBatchSummary([]);
     setRegistrations([]);
@@ -286,7 +319,7 @@ export function AdminPage() {
       .map((c) => c.trim())
       .filter(Boolean);
 
-    const isUpdate = merchDraft.id > 0 && data.merch.some((m) => m.id === merchDraft.id);
+    const isUpdate = merchDraft.id > 0 && adminMerch.some((m) => m.id === merchDraft.id);
     const payload = {
       id: isUpdate ? merchDraft.id : undefined,
       slug:
@@ -310,7 +343,7 @@ export function AdminPage() {
     setIsSaving(true);
     try {
       await saveAdminMerch(token.trim(), isUpdate ? 'PUT' : 'POST', payload);
-      await refresh();
+      await reloadAdminFromTurso();
       showStatus(`${isUpdate ? 'Updated' : 'Added'} merch item "${payload.name}" in Turso.`);
       setMerchDraft(EMPTY_MERCH_DRAFT);
       setMerchSizesText('S, M, L, XL, XXL');
@@ -331,7 +364,7 @@ export function AdminPage() {
     setIsSaving(true);
     try {
       await saveAdminMerch(token.trim(), 'DELETE', { id: item.id });
-      await refresh();
+      await reloadAdminFromTurso();
       showStatus(`Deleted merch item "${item.name}" from Turso.`);
     } catch (err) {
       showStatus(err instanceof Error ? err.message : 'Failed to delete merch item.', true);
@@ -348,7 +381,7 @@ export function AdminPage() {
       return;
     }
 
-    const isUpdate = execDraft.id > 0 && data.executives.some((ex) => ex.id === execDraft.id);
+    const isUpdate = execDraft.id > 0 && adminExecutives.some((ex) => ex.id === execDraft.id);
     const payload = {
       id: isUpdate ? execDraft.id : undefined,
       name: execDraft.name.trim(),
@@ -356,14 +389,14 @@ export function AdminPage() {
       bio: execDraft.bio.trim(),
       photo_url: execDraft.photo_url,
       contact_url: execDraft.contact_url.trim(),
-      sort_order: Number(execDraft.sort_order) || data.executives.length + 1,
+      sort_order: Number(execDraft.sort_order) || adminExecutives.length + 1,
       is_visible: execDraft.is_visible !== false,
     };
 
     setIsSaving(true);
     try {
       await saveAdminExecutive(token.trim(), isUpdate ? 'PUT' : 'POST', payload);
-      await refresh();
+      await reloadAdminFromTurso();
       showStatus(`${isUpdate ? 'Updated' : 'Added'} executive "${payload.name}" in Turso.`);
       setExecDraft(EMPTY_EXEC_DRAFT);
     } catch (err) {
@@ -382,7 +415,7 @@ export function AdminPage() {
     setIsSaving(true);
     try {
       await saveAdminExecutive(token.trim(), 'DELETE', { id: exec.id });
-      await refresh();
+      await reloadAdminFromTurso();
       showStatus(`Removed executive "${exec.name}" from Turso.`);
     } catch (err) {
       showStatus(err instanceof Error ? err.message : 'Failed to remove executive.', true);
@@ -591,7 +624,7 @@ export function AdminPage() {
                 Merch Items
               </p>
               <p className="mt-1.5 text-2xl font-extrabold tracking-tight text-cfi-navy">
-                {data.merch.length}
+                {adminMerch.length}
               </p>
             </div>
             <button
@@ -865,21 +898,18 @@ export function AdminPage() {
                     className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-cfi-mist px-3.5 text-sm"
                   />
                 </label>
-                <label className="block text-xs font-semibold text-slate-700">
-                  Hero Autoplay Video URL (optional — blank uses bundled official MP4)
-                  <input
-                    type="url"
-                    value={settingsDraft.jamsummit_hero_video_url ?? ''}
-                    onChange={(e) =>
-                      setSettingsDraft({
-                        ...settingsDraft,
-                        jamsummit_hero_video_url: e.target.value,
-                      })
-                    }
-                    placeholder="https://media.example.com/jamsummit-hero.mp4"
-                    className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-cfi-mist px-3.5 text-sm"
-                  />
-                </label>
+                <VideoField
+                  label="Hero Autoplay Video (MP4 / WebM)"
+                  value={settingsDraft.jamsummit_hero_video_url ?? ''}
+                  onChange={(val) =>
+                    setSettingsDraft({
+                      ...settingsDraft,
+                      jamsummit_hero_video_url: val,
+                    })
+                  }
+                  fallbackPreviewSrc={jamsummitHeroVideo}
+                  uploadFolder="jamsummit"
+                />
                 <ImageField
                   label="Hero Banner Image"
                   value={settingsDraft.jamsummit_hero_image_url}
@@ -889,6 +919,7 @@ export function AdminPage() {
                   fallbackPreviewSrc={jamsummitLogo}
                   fallbackLabel="jamsummit.png"
                   darkPreviewBackdrop
+                  uploadFolder="jamsummit"
                 />
                 <button
                   type="button"
@@ -920,24 +951,39 @@ export function AdminPage() {
                 <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">
                   Live Preview
                 </p>
-                <div className="cfi-spotlight-hero rounded-2xl p-6 text-center text-white">
-                  <img
-                    src={settingsDraft.jamsummit_hero_image_url || jamsummitLogo}
-                    alt="Hero preview"
-                    className="mx-auto mb-3 h-20 w-20 rounded-xl object-contain"
+                <div className="cfi-spotlight-hero relative overflow-hidden rounded-2xl p-6 text-center text-white">
+                  <video
+                    key={settingsDraft.jamsummit_hero_video_url || jamsummitHeroVideo}
+                    src={settingsDraft.jamsummit_hero_video_url || jamsummitHeroVideo}
+                    autoPlay
+                    muted
+                    loop
+                    playsInline
+                    className="absolute inset-0 h-full w-full object-cover opacity-50"
                   />
-                  <span className="inline-block rounded-full bg-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-blue-100">
-                    {settingsDraft.jamsummit_eyebrow}
-                  </span>
-                  <h3 className="mt-3 text-xl font-extrabold">
-                    {settingsDraft.jamsummit_hero_title}
-                  </h3>
-                  <p className="mt-2 text-xs leading-relaxed text-blue-100">
-                    {settingsDraft.jamsummit_hero_subtitle}
-                  </p>
-                  <span className="mt-4 inline-block rounded-full bg-white px-4 py-2 text-xs font-bold text-cfi-navy">
-                    {settingsDraft.jamsummit_hero_cta}
-                  </span>
+                  <div
+                    className="absolute inset-0 bg-gradient-to-b from-cfi-navy-deep/80 via-cfi-navy/60 to-cfi-navy-deep/90"
+                    aria-hidden="true"
+                  />
+                  <div className="relative z-10">
+                    <img
+                      src={settingsDraft.jamsummit_hero_image_url || jamsummitLogo}
+                      alt="Hero preview"
+                      className="mx-auto mb-3 h-20 w-20 rounded-xl object-contain"
+                    />
+                    <span className="inline-block rounded-full bg-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-blue-100">
+                      {settingsDraft.jamsummit_eyebrow}
+                    </span>
+                    <h3 className="mt-3 text-xl font-extrabold">
+                      {settingsDraft.jamsummit_hero_title}
+                    </h3>
+                    <p className="mt-2 text-xs leading-relaxed text-blue-100">
+                      {settingsDraft.jamsummit_hero_subtitle}
+                    </p>
+                    <span className="mt-4 inline-block rounded-full bg-white px-4 py-2 text-xs font-bold text-cfi-navy">
+                      {settingsDraft.jamsummit_hero_cta}
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1103,7 +1149,14 @@ export function AdminPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {data.merch.map((item) => (
+                    {adminMerch.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="py-8 text-center text-xs text-slate-500">
+                          No merch items saved in Turso yet. Add your first item above.
+                        </td>
+                      </tr>
+                    ) : (
+                      adminMerch.map((item) => (
                       <tr key={item.id}>
                         <td className="py-3 pr-4">
                           <div className="flex items-center gap-3">
@@ -1154,7 +1207,7 @@ export function AdminPage() {
                           </div>
                         </td>
                       </tr>
-                    ))}
+                    )))}
                   </tbody>
                 </table>
               </div>
@@ -1259,7 +1312,12 @@ export function AdminPage() {
               </form>
 
               <div className="grid gap-3 sm:grid-cols-2">
-                {data.executives.map((exec) => (
+                {adminExecutives.length === 0 ? (
+                  <p className="sm:col-span-2 rounded-2xl border border-dashed border-slate-300 py-8 text-center text-xs text-slate-500">
+                    No executives saved in Turso yet. Add your first executive above.
+                  </p>
+                ) : (
+                  adminExecutives.map((exec) => (
                   <div
                     key={exec.id}
                     className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 p-4"
@@ -1302,7 +1360,7 @@ export function AdminPage() {
                       </button>
                     </div>
                   </div>
-                ))}
+                )))}
               </div>
             </div>
           )}
@@ -1520,9 +1578,9 @@ export function AdminPage() {
           {/* 7. Real Folder-Based Media Manager (Images & Videos) */}
           {activeTab === 'Media Folders' && (
             <AdminMediaFoldersTab
-              albums={data.albums}
-              onChangeAlbums={applyLocalAlbums}
-              onRefresh={refresh}
+              albums={adminAlbums}
+              onChangeAlbums={setAdminAlbums}
+              onRefresh={reloadAdminFromTurso}
               token={token}
               connected={connected}
               onStatus={(msg) => showStatus(msg, /fail|error/i.test(msg))}

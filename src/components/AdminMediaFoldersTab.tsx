@@ -285,19 +285,20 @@ export function AdminMediaFoldersTab({
       sort_order: selectedAlbum.items.length + 1,
     };
 
-    onChangeAlbums(
-      albums.map((a) =>
-        a.id === selectedAlbum.id ? { ...a, items: [...a.items, newItem] } : a,
-      ),
-    );
-
     if (connected && token.trim() && !newItem.full_url.startsWith('blob:')) {
       try {
         await saveAdminMediaItem(token.trim(), 'POST', { ...newItem });
+        await onRefresh?.();
       } catch (err) {
         onStatus(err instanceof Error ? err.message : 'Failed to save media item.');
         return;
       }
+    } else {
+      onChangeAlbums(
+        albums.map((a) =>
+          a.id === selectedAlbum.id ? { ...a, items: [...a.items, newItem] } : a,
+        ),
+      );
     }
 
     setItemTitle('');
