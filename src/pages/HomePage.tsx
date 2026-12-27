@@ -11,9 +11,9 @@ import { AnnouncementMarquee } from '../components/AnnouncementMarquee';
 import cfiLogo from '../assets/cfi-logo.png';
 import jamsummitLogo from '../assets/jamsummit.png';
 import welcomePhoto from '../assets/hero/hero-4.jpg';
-import freshersFallback1 from '../assets/hero/hero-2.jpg';
-import freshersFallback2 from '../assets/hero/hero-4.jpg';
-import freshersFallback3 from '../assets/hero/hero-6.jpg';
+import freshersFallback1 from '../assets/freshers/freshers-1.jpg';
+import freshersFallback2 from '../assets/freshers/freshers-2.jpg';
+import freshersFallback3 from '../assets/freshers/freshers-3.jpg';
 
 function TelegramMark() {
   return (
@@ -128,15 +128,18 @@ export function HomePage() {
   const freshersPhotos = [
     {
       src: copy.freshers_image_1_url || freshersFallback1,
-      alt: 'CFi freshers celebrating together in fellowship',
+      fallback: freshersFallback1,
+      alt: 'CFi team welcoming and registering new students on campus',
     },
     {
       src: copy.freshers_image_2_url || freshersFallback2,
-      alt: 'Smiling new CFi campus student',
+      fallback: freshersFallback2,
+      alt: 'CFi campus outreach welcoming freshers beside the fellowship bus',
     },
     {
       src: copy.freshers_image_3_url || freshersFallback3,
-      alt: 'CFi students welcoming freshers and graduates',
+      fallback: freshersFallback3,
+      alt: 'Freshers connecting and filling welcome notes with CFi members',
     },
   ];
 
@@ -612,6 +615,12 @@ export function HomePage() {
                   src={photo.src}
                   alt={photo.alt}
                   loading="lazy"
+                  onError={(e) => {
+                    const img = e.currentTarget;
+                    if (img.src !== photo.fallback) {
+                      img.src = photo.fallback;
+                    }
+                  }}
                   className="aspect-[3/4] w-full object-cover object-top transition duration-300 hover:scale-105"
                 />
               </div>

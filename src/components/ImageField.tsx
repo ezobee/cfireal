@@ -91,6 +91,12 @@ export function ImageField({
             <img
               src={previewSrc}
               alt={label}
+              onError={(e) => {
+                const img = e.currentTarget;
+                if (fallbackPreviewSrc && img.src !== fallbackPreviewSrc) {
+                  img.src = fallbackPreviewSrc;
+                }
+              }}
               className={`h-full w-full ${value ? 'object-cover' : 'object-contain p-1'}`}
             />
           ) : (

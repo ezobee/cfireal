@@ -38,9 +38,9 @@ import type {
 import cfiLogo from '../assets/cfi-logo.png';
 import jamsummitLogo from '../assets/jamsummit.png';
 import jamsummitHeroVideo from '../assets/jamsummit-hero.mp4';
-import freshersFallback1 from '../assets/hero/hero-2.jpg';
-import freshersFallback2 from '../assets/hero/hero-4.jpg';
-import freshersFallback3 from '../assets/hero/hero-6.jpg';
+import freshersFallback1 from '../assets/freshers/freshers-1.jpg';
+import freshersFallback2 from '../assets/freshers/freshers-2.jpg';
+import freshersFallback3 from '../assets/freshers/freshers-3.jpg';
 
 const ADMIN_TABS = [
   'Pages & Copy',
@@ -751,7 +751,7 @@ export function AdminPage() {
                     value={copyDraft.freshers_image_1_url ?? ''}
                     onChange={(val) => setCopyDraft({ ...copyDraft, freshers_image_1_url: val })}
                     fallbackPreviewSrc={freshersFallback1}
-                    fallbackLabel="hero-2.jpg"
+                    fallbackLabel="freshers-1.jpg"
                     uploadFolder="freshers"
                   />
                   <ImageField
@@ -759,7 +759,7 @@ export function AdminPage() {
                     value={copyDraft.freshers_image_2_url ?? ''}
                     onChange={(val) => setCopyDraft({ ...copyDraft, freshers_image_2_url: val })}
                     fallbackPreviewSrc={freshersFallback2}
-                    fallbackLabel="hero-4.jpg"
+                    fallbackLabel="freshers-2.jpg"
                     uploadFolder="freshers"
                   />
                   <ImageField
@@ -767,7 +767,7 @@ export function AdminPage() {
                     value={copyDraft.freshers_image_3_url ?? ''}
                     onChange={(val) => setCopyDraft({ ...copyDraft, freshers_image_3_url: val })}
                     fallbackPreviewSrc={freshersFallback3}
-                    fallbackLabel="hero-6.jpg"
+                    fallbackLabel="freshers-3.jpg"
                     uploadFolder="freshers"
                   />
                 </div>
